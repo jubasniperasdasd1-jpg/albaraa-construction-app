@@ -30,13 +30,14 @@ create table if not exists public.projects (
   updated_at timestamptz not null default now(),
   archived_at timestamptz,
   unique (organization_id, legacy_id),
+  unique (organization_id, id),
   check (end_date is null or start_date is null or end_date >= start_date)
 );
 
 create table if not exists public.project_stages (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete restrict,
-  project_id uuid not null references public.projects(id) on delete restrict,
+  project_id uuid not null,
   legacy_id text,
   name text not null check (length(trim(name)) between 1 and 200),
   sort_order integer not null default 0,
@@ -52,6 +53,8 @@ create table if not exists public.project_stages (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (organization_id, project_id, legacy_id),
+  foreign key (organization_id, project_id)
+    references public.projects (organization_id, id) on delete restrict,
   check (planned_end is null or planned_start is null or planned_end >= planned_start),
   check (actual_end is null or actual_start is null or actual_end >= actual_start)
 );
