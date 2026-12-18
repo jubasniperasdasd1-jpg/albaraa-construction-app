@@ -13,35 +13,55 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Extract project ZIP
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t archives < <(find . -maxdepth 1 -type f -iname '*.zip' | sort)
+
+          mapfile -t archives < <(
+            find . -maxdepth 1 -type f -iname '*.zip' | sort
+          )
+
           if [ "${#archives[@]}" -eq 0 ]; then
-            echo "No ZIP file found"
+            echo "ERROR: No ZIP archive found."
             exit 1
           fi
+
+          archive="${archives[0]}"
+          echo "Extracting: $archive"
+
           mkdir -p .extract_tmp
-          rm -f .github/workflows/build-apk.yml
-          unzip -o "${archives[0]}" -d .extract_tmp
+          unzip -o "$archive" -d .extract_tmp
+
+          # Remove workflow files from the ZIP.
+          # GitHub token cannot create workflow files.
+          find .extract_tmp -type f \
+            -path '*/.github/workflows/*' -delete
+
           shopt -s dotglob
           entries=(.extract_tmp/*)
+
           if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ]; then
             cp -a "${entries[0]}"/. .
           else
             cp -a .extract_tmp/. .
           fi
+
           rm -rf .extract_tmp
-          rm -rf node_modules android/.gradle android/app/build
+          rm -rf node_modules
+          rm -rf android/.gradle
+          rm -rf android/app/build
+
+          echo "ZIP extraction completed."
 
       - name: Commit extracted files
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Extract project ZIP"
+          commit_message: "Extract project ZIP files"
           file_pattern: "."
 
