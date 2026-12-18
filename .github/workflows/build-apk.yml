@@ -39,7 +39,7 @@ jobs:
         run: npm install
 
       - name: Prepare web application
-        run: npm run build:web
+        run: npm run prepare:web
 
       - name: Add Android platform if missing
         run: |
