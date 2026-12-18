@@ -27,6 +27,7 @@ jobs:
             exit 1
           fi
           mkdir -p .extract_tmp
+          rm -f .github/workflows/build-apk.yml
           unzip -o "${archives[0]}" -d .extract_tmp
           shopt -s dotglob
           entries=(.extract_tmp/*)
