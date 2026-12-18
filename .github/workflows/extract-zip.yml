@@ -1,0 +1,46 @@
+
+name: Extract uploaded project ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t archives < <(find . -maxdepth 1 -type f -iname '*.zip' | sort)
+          if [ "${#archives[@]}" -eq 0 ]; then
+            echo "No ZIP file found"
+            exit 1
+          fi
+          mkdir -p .extract_tmp
+          unzip -o "${archives[0]}" -d .extract_tmp
+          shopt -s dotglob
+          entries=(.extract_tmp/*)
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ]; then
+            cp -a "${entries[0]}"/. .
+          else
+            cp -a .extract_tmp/. .
+          fi
+          rm -rf .extract_tmp
+          rm -rf node_modules android/.gradle android/app/build
+
+      - name: Commit extracted files
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Extract project ZIP"
+          file_pattern: "."
+
