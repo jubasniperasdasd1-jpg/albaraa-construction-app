@@ -8,10 +8,9 @@ on:
       - 'src/**'
       - 'www/**'
       - 'package.json'
-      - 'package-lock.json'
       - 'capacitor.config.json'
       - 'scripts/**'
-      - 'build-apk.yml'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
@@ -29,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
