@@ -135,6 +135,90 @@
         box-shadow: none !important;
       }
     }
+
+    /* Al Baraa V2 — premium responsive visual refresh (presentation only) */
+    :root { color-scheme: dark; }
+    body {
+      background:
+        radial-gradient(ellipse at 92% -12%, rgba(217,151,55,.14), transparent 34rem),
+        radial-gradient(ellipse at 4% 24%, rgba(30,91,120,.12), transparent 28rem),
+        #080f1c !important;
+      color: #e8edf5;
+      letter-spacing: .005em;
+    }
+    header.glass-panel {
+      background: rgba(10,18,31,.94) !important;
+      border-color: rgba(148,163,184,.16) !important;
+      box-shadow: 0 12px 36px rgba(0,0,0,.24) !important;
+      backdrop-filter: blur(18px);
+    }
+    header .max-w-\[1440px\] { gap: 14px; }
+    #header-office-name { letter-spacing: -.025em; }
+    #header-office-name > span:first-child { color: #f8fafc; }
+    #header-project-badge {
+      background: rgba(217,160,74,.12) !important;
+      color: #f2c77c !important;
+      border-color: rgba(217,160,74,.3) !important;
+    }
+    .nav-btn {
+      border: 1px solid rgba(148,163,184,.13) !important;
+      background: rgba(22,34,52,.78) !important;
+      color: #bdc9d8 !important;
+      border-radius: 13px !important;
+      min-height: 40px;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease !important;
+    }
+    .nav-btn:hover { background: rgba(41,57,79,.95) !important; border-color: rgba(217,160,74,.35) !important; transform: translateY(-1px); }
+    .nav-btn.active, .nav-btn[aria-current="page"] {
+      background: linear-gradient(135deg, rgba(184,126,42,.25), rgba(91,65,35,.18)) !important;
+      color: #f7d28f !important;
+      border-color: rgba(217,160,74,.55) !important;
+      box-shadow: inset 0 0 0 1px rgba(217,160,74,.08);
+    }
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(22,34,51,.94), rgba(14,24,39,.96)) !important;
+      border-color: rgba(148,163,184,.15) !important;
+      box-shadow: 0 10px 28px rgba(0,0,0,.14);
+    }
+    #kpi-strip .glass-panel {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(148,163,184,.16) !important;
+      border-right-width: 3px !important;
+      border-radius: 17px !important;
+      padding: 16px !important;
+    }
+    #kpi-strip .glass-panel > div:nth-child(2) { letter-spacing: -.035em; }
+    main { padding-top: 22px !important; padding-bottom: 36px !important; }
+    main section > .glass-panel, main .glass-panel {
+      border-radius: 18px !important;
+    }
+    button:not(.nav-btn):not([class*="rounded-full"]) {
+      transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    button:not(:disabled):active { transform: translateY(1px) scale(.99); }
+    input, select, textarea {
+      border-radius: 12px !important;
+      border-color: rgba(148,163,184,.23) !important;
+      background-color: rgba(7,15,27,.82) !important;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none !important;
+      border-color: rgba(217,160,74,.75) !important;
+      box-shadow: 0 0 0 3px rgba(217,160,74,.10) !important;
+    }
+    .rounded-2xl { border-radius: 18px; }
+    @media (max-width: 640px) {
+      header .max-w-\[1440px\] { padding-top: 12px; padding-bottom: 10px; }
+      header .max-w-\[1440px\] > div:last-child { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+      header .max-w-\[1440px\] > div:last-child button { justify-content: center; min-height: 40px; }
+      header nav { padding-bottom: 10px !important; }
+      header nav > div { gap: 7px !important; }
+      .nav-btn { min-height: 38px; padding-inline: 12px !important; }
+      #kpi-strip { padding-top: 12px !important; }
+      #kpi-strip .glass-panel { padding: 12px !important; }
+      main { padding-top: 14px !important; }
+    }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
