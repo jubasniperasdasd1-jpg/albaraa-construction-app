@@ -726,6 +726,9 @@
               <button onclick="exportBackupJSON()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition">
                 ⬇️ تنزيل نسخة احتياطية (JSON)
               </button>
+              <button onclick="inspectLocalData()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs transition">
+                🔎 فحص سلامة البيانات
+              </button>
               <label class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition cursor-pointer">
                 ⬆️ استيراد نسخة احتياطية
                 <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
@@ -738,6 +741,7 @@
                 🗑️ تصفير المشروع بالكامل
               </button>
             </div>
+            <div id="local-data-audit" class="hidden"></div>
           </div>
         </div>
 
@@ -2710,6 +2714,48 @@
       } finally {
         host.remove();
       }
+    }
+
+    function inspectLocalData() {
+      const backup = buildFullBackup();
+      const projects = Object.values(backup.projects || {});
+      const count = (value) => Array.isArray(value) ? value.length : 0;
+      const totals = {
+        projects: projects.length,
+        stages: projects.reduce((n, p) => n + count(p && p.stages), 0),
+        purchases: projects.reduce((n, p) => n + count(p && p.purchases), 0),
+        units: projects.reduce((n, p) => n + count(p && p.units), 0),
+        capital: projects.reduce((n, p) => n + count(p && p.capital), 0),
+        workshops: count(backup.global && backup.global.workshops),
+        inventory: count(backup.global && backup.global.winv),
+        workshopPayments: count(backup.global && backup.global.wpay),
+        workshopCash: count(backup.global && backup.global.wcash),
+        workshopLog: count(backup.global && backup.global.wlog),
+      };
+      const invalid = projects.filter(p => !p || !Array.isArray(p.stages) || !Array.isArray(p.units) || !Array.isArray(p.purchases)).length;
+      const bytes = new Blob([JSON.stringify(backup)]).size;
+      const fmt = n => new Intl.NumberFormat('ar').format(n);
+      const rows = [
+        ['المشاريع', totals.projects],
+        ['مراحل التنفيذ', totals.stages],
+        ['المشتريات', totals.purchases],
+        ['الوحدات', totals.units],
+        ['قيود رأس المال', totals.capital],
+        ['الورشات', totals.workshops],
+        ['حركات المخزون', totals.inventory],
+        ['دفعات الورشات', totals.workshopPayments],
+        ['حركات الصندوق', totals.workshopCash],
+        ['سجلات الورشات', totals.workshopLog],
+      ];
+      const root = document.getElementById('local-data-audit');
+      if (!root) return;
+      root.innerHTML = `<div class="rounded-xl border border-emerald-700/60 bg-emerald-950/30 p-3 space-y-2">
+        <div class="font-extrabold text-emerald-300 text-xs">نتيجة الفحص المحلي</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${rows.map(([label, value]) => `<div class="rounded-lg bg-slate-900/70 p-2"><div class="text-[10px] text-slate-400">${label}</div><div class="text-sm font-extrabold text-white">${fmt(value)}</div></div>`).join('')}</div>
+        <div class="text-[11px] ${invalid ? 'text-rose-300' : 'text-emerald-300'}">${invalid ? 'تنبيه: توجد مشاريع ببنية بيانات غير مكتملة (' + fmt(invalid) + '). لا تبدأ الترحيل قبل مراجعتها.' : 'بنية المشاريع الأساسية سليمة حسب الفحص الأولي.'}</div>
+        <div class="text-[11px] text-slate-400">الحجم التقريبي لنسخة JSON: ${fmt(bytes)} بايت. هذه البيانات ما زالت محلية على الجهاز؛ لم يتم رفعها إلى السحابة.</div>
+      </div>`;
+      root.classList.remove('hidden');
     }
 
     async function exportBackupJSON() {
