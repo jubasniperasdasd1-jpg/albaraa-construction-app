@@ -460,6 +460,11 @@
                   class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2.5 text-slate-100 placeholder-slate-500" />
               </div>
               <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">موعد استحقاق المتبقي</label>
+                <input type="date" id="p-due-date"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2.5 text-slate-100" />
+              </div>
+              <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">المرحلة المرتبطة</label>
                 <select id="p-stage" class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2.5 text-slate-100 text-xs">
                   <!-- تُعبّأ برمجياً -->
@@ -1845,6 +1850,7 @@
       document.getElementById('p-paid').value = '0';
       updatePurchaseRemainingHint();
       document.getElementById('p-supplier').value = '';
+      document.getElementById('p-due-date').value = '';
       document.getElementById('p-stage').value = '';
       document.getElementById('p-notes').value = '';
 
@@ -1882,6 +1888,7 @@
         total,
         paid,
         supplier,
+        dueDate: document.getElementById('p-due-date').value || '',
         stageId,
         notes,
       };
@@ -1919,6 +1926,7 @@
       document.getElementById('p-paid').value = p.paid;
       updatePurchaseRemainingHint();
       document.getElementById('p-supplier').value = p.supplier || '';
+      document.getElementById('p-due-date').value = p.dueDate || '';
       document.getElementById('p-stage').value = p.stageId || '';
       document.getElementById('p-notes').value = p.notes || '';
 
@@ -2011,7 +2019,10 @@
         const rem = Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0));
         return `
           <tr class="hover:bg-slate-800/40 transition">
-            <td class="p-2.5 whitespace-nowrap text-slate-300 tabular-nums">${escapeHTML(p.date)}</td>
+            <td class="p-2.5 whitespace-nowrap text-slate-300 tabular-nums">
+              <div>${escapeHTML(p.date)}</div>
+              ${p.dueDate && rem > 0 ? (() => { const d=Math.ceil((new Date(p.dueDate+'T00:00:00')-new Date(todayISO()+'T00:00:00'))/86400000); return '<div class="text-[10px] mt-1 font-bold '+(d<0?'text-rose-300':d<=7?'text-amber-300':'text-slate-500')+'">استحقاق: '+escapeHTML(p.dueDate)+(d<0?' · متأخر':d===0?' · اليوم':d<=7?' · قريب':'')+'</div>'; })() : ''}
+            </td>
             <td class="p-2.5">
               <div class="font-extrabold text-white">${cat.icon} ${escapeHTML(p.itemName)}</div>
               ${p.notes ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHTML(p.notes)}</div>` : ''}
@@ -3533,6 +3544,16 @@
           if (!(min > 0)) return;
           const total = Object.keys(balances).filter(k => k.startsWith(String(item.id)+'|')).reduce((n,k)=>n+balances[k],0);
           if (total <= min) add('warning','مخزون منخفض',`${item.name}: الرصيد ${total} ${item.unit || ''}، والحد الأدنى ${min}.`,'materials','📦');
+        });
+        (state.purchases || []).forEach(p => {
+          const remaining = Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0));
+          if (!(remaining > 0) || !p.dueDate) return;
+          const due = new Date(p.dueDate + 'T00:00:00');
+          if (Number.isNaN(due.getTime())) return;
+          const days = Math.ceil((due - now) / dayMs);
+          const supplier = p.supplier ? ' — ' + p.supplier : '';
+          if (days < 0) add('danger','فاتورة مورد متأخرة',`${p.itemName}${supplier}: متبقي ${formatMoney(remaining)}، وتأخرت ${Math.abs(days)} يوم.`,'purchases','🧾');
+          else if (days <= 7) add('warning','استحقاق فاتورة قريب',`${p.itemName}${supplier}: متبقي ${formatMoney(remaining)}، والاستحقاق ${days === 0 ? 'اليوم' : 'بعد '+days+' يوم'}.`,'purchases','📆');
         });
         const financials = computeFinancials();
         if (Number(financials.supplierDebt) > 0) add('warning','مستحقات موردين',`يوجد رصيد مستحق للموردين بقيمة ${formatMoney(financials.supplierDebt)}.`,'purchases','🧾');
