@@ -1563,6 +1563,15 @@
         const delayDays = endDate && !Number.isNaN(endDate.getTime()) && st.status !== 'done'
           ? Math.max(0, Math.floor((today - endDate) / 86400000)) : 0;
         const scheduleLabel = delayDays > 0 ? `متأخرة ${delayDays} يوم` : (plannedEnd && st.status === 'done' ? 'مكتملة' : 'ضمن الخطة');
+        const startDate = plannedStart ? new Date(plannedStart + 'T00:00:00') : null;
+        const durationDays = startDate && endDate && !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime())
+          ? Math.max(1, Math.round((endDate - startDate) / 86400000)) : 0;
+        const elapsedDays = startDate && durationDays ? Math.min(durationDays, Math.max(0, Math.floor((today - startDate) / 86400000))) : 0;
+        const plannedProgress = durationDays ? Math.round(elapsedDays / durationDays * 100) : null;
+        const actualProgress = Math.min(100, Math.max(0, Number(st.progress) || 0));
+        const progressGap = plannedProgress === null ? null : actualProgress - plannedProgress;
+        const scheduleHealth = progressGap === null ? 'حدد تاريخي البداية والنهاية للمقارنة' :
+          progressGap >= 0 ? 'متقدم أو مطابق للخطة' : `متأخر عن الخطة ${Math.abs(progressGap)} نقطة`;
 
         return `
           <div class="bg-slate-900/90 border ${delayDays > 0 ? 'border-rose-500/50' : overBudget ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl p-3 space-y-2">
@@ -1605,6 +1614,14 @@
               </div>
             </div>
             ${budget > 0 ? `<div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full rounded-full ${overBudget ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${Math.min(100,budgetPct)}%"></div></div>` : ''}
+            ${plannedProgress !== null ? `
+              <div class="rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-2">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold">
+                  <span class="text-slate-400">الإنجاز المخطط: ${plannedProgress}%</span>
+                  <span class="${progressGap >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${scheduleHealth}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div class="h-full bg-sky-400" style="width:${plannedProgress}%"></div></div>
+              </div>` : ''}
             <div class="flex items-center gap-3">
               <input type="range" min="0" max="100" step="5" value="${st.progress}"
                 oninput="updateStageProgress(${st.id}, this.value)"
