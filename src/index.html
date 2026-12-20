@@ -3681,6 +3681,9 @@
         const toValue = document.getElementById('cash-filter-to')?.value || '';
         const typeValue = document.getElementById('cash-filter-type')?.value || 'all';
         const filtered = filteredRows(), t = totals(all), ft = totals(all.filter(x => (!fromValue || (x.date||'') >= fromValue) && (!toValue || (x.date||'') <= toValue))), balance = t.in-t.out;
+        const periodRows = all.filter(x => (!fromValue || (x.date||'') >= fromValue) && (!toValue || (x.date||'') <= toValue));
+        const dailyMap = {}; periodRows.forEach(x => { const d=x.date||'بدون تاريخ'; const a=dailyMap[d]||(dailyMap[d]={in:0,out:0,count:0}); a[x.type==='in'?'in':'out']+=Math.max(0,Number(x.amount)||0); a.count++; });
+        const dailySummaryHtml = '<div class="rounded-xl border border-slate-700 bg-slate-950/40 p-3 mb-3"><h4 class="text-sm font-extrabold text-amber-300 mb-2">📅 الملخص اليومي للفترة</h4><div class="overflow-x-auto"><table class="w-full text-right text-[11px]"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2">التاريخ</th><th class="p-2">الحركات</th><th class="p-2">قبض</th><th class="p-2">صرف</th><th class="p-2">الصافي</th></tr></thead><tbody>' + (Object.keys(dailyMap).sort((a,b)=>b.localeCompare(a)).map(d => { const a=dailyMap[d]; return '<tr class="border-b border-slate-800"><td class="p-2">'+escapeHTML(d)+'</td><td class="p-2 text-center">'+a.count+'</td><td class="p-2 text-emerald-300">'+formatMoney(a.in)+'</td><td class="p-2 text-rose-300">'+formatMoney(a.out)+'</td><td class="p-2 font-black">'+formatMoney(a.in-a.out)+'</td></tr>'; }).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-500">لا توجد حركات ضمن الفترة</td></tr>') + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-2">الملخص يشمل كل حركات الفترة حتى عند تصفية عرض القبض أو الصرف.</p></div>';
         const body = filtered.length ? filtered.map(x => {
           const linked = x.source !== 'manual';
           const sign = x.type === 'in' ? '+' : '-';
@@ -3721,6 +3724,7 @@
               <div class="flex gap-2"><button onclick="CASH.clearFilters()" class="flex-1 rounded-xl bg-slate-800 text-slate-200 font-bold px-2 py-2">مسح الفلاتر</button><button onclick="CASH.printStatement()" class="flex-1 rounded-xl bg-amber-500 text-slate-950 font-black px-2 py-2">🖨️ طباعة</button></div>
             </div>
             <div class="grid grid-cols-2 gap-2 mb-3 text-center text-xs"><div class="rounded-lg bg-slate-900 p-2">قبض الفترة<strong class="block text-emerald-300 mt-1">${formatMoney(ft.in)}</strong></div><div class="rounded-lg bg-slate-900 p-2">صرف الفترة<strong class="block text-rose-300 mt-1">${formatMoney(ft.out)}</strong></div></div>
+            ${dailySummaryHtml}
             <div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2.5">التاريخ</th><th class="p-2.5">البيان</th><th class="p-2.5">النوع</th><th class="p-2.5">المبلغ</th><th class="p-2.5">إجراء</th></tr></thead><tbody>${body}</tbody></table></div>
           </div>`;
         const fromInput = document.getElementById('cash-filter-from');
