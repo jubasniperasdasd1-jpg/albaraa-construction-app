@@ -3661,8 +3661,9 @@
         const type = document.getElementById('cash-filter-type')?.value || 'all';
         const all = rows().slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
         const before = all.filter(x => from && (x.date||'') < from);
-        const selected = all.filter(x => (!from || (x.date||'') >= from) && (!to || (x.date||'') <= to) && (type==='all'||x.type===type));
-        const openingTotals = totals(before), periodTotals = totals(selected);
+        const periodAll = all.filter(x => (!from || (x.date||'') >= from) && (!to || (x.date||'') <= to));
+        const selected = periodAll.filter(x => type==='all'||x.type===type);
+        const openingTotals = totals(before), periodTotals = totals(periodAll);
         const opening = openingTotals.in-openingTotals.out;
         const closing = opening + periodTotals.in-periodTotals.out;
         const body = selected.map(x => `<tr><td>${escapeHTML(x.date||'')}</td><td>${escapeHTML(x.description||x.category||'حركة نقدية')}<br><small>${escapeHTML(x.category||'')}${x.note?' · '+escapeHTML(x.note):''}</small></td><td>${x.type==='in'?'قبض':'صرف'}</td><td>${x.type==='in'?formatMoney(x.amount):'—'}</td><td>${x.type==='out'?formatMoney(x.amount):'—'}</td></tr>`).join('');
@@ -3674,7 +3675,10 @@
       function render() {
         const el = document.getElementById('cashbox-root'); if (!el) return;
         const all = [...rows()].sort((a,b) => (b.date || '').localeCompare(a.date || ''));
-        const filtered = filteredRows(), t = totals(all), ft = totals(filtered), balance = t.in-t.out;
+        const fromValue = document.getElementById('cash-filter-from')?.value || '';
+        const toValue = document.getElementById('cash-filter-to')?.value || '';
+        const typeValue = document.getElementById('cash-filter-type')?.value || 'all';
+        const filtered = filteredRows(), t = totals(all), ft = totals(all.filter(x => (!fromValue || (x.date||'') >= fromValue) && (!toValue || (x.date||'') <= toValue))), balance = t.in-t.out;
         const body = filtered.length ? filtered.map(x => {
           const linked = x.source !== 'manual';
           const sign = x.type === 'in' ? '+' : '-';
@@ -3717,6 +3721,12 @@
             <div class="grid grid-cols-2 gap-2 mb-3 text-center text-xs"><div class="rounded-lg bg-slate-900 p-2">قبض الفترة<strong class="block text-emerald-300 mt-1">${formatMoney(ft.in)}</strong></div><div class="rounded-lg bg-slate-900 p-2">صرف الفترة<strong class="block text-rose-300 mt-1">${formatMoney(ft.out)}</strong></div></div>
             <div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2.5">التاريخ</th><th class="p-2.5">البيان</th><th class="p-2.5">النوع</th><th class="p-2.5">المبلغ</th><th class="p-2.5">إجراء</th></tr></thead><tbody>${body}</tbody></table></div>
           </div>`;
+        const fromInput = document.getElementById('cash-filter-from');
+        const toInput = document.getElementById('cash-filter-to');
+        const typeInput = document.getElementById('cash-filter-type');
+        if (fromInput) fromInput.value = fromValue;
+        if (toInput) toInput.value = toValue;
+        if (typeInput) typeInput.value = typeValue;
       }
       return {add,render,addManual,remove,clearFilters,printStatement};
     })();
