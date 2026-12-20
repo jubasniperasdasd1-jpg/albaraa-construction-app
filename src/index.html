@@ -2032,11 +2032,19 @@
             <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المتبقي</div><div class="text-xs font-black text-rose-300">${formatMoney(remaining)}</div></div>
           </div>
           ${rows.length ? `<div class="space-y-1.5">${rows.map((g,i)=>`
-            <button onclick="openSupplierAccount(${JSON.stringify(g.supplier).replace(/</g,'\\u003c')})" class="w-full text-right rounded-lg border border-slate-800 bg-slate-900/70 hover:border-amber-500/40 px-3 py-2 flex items-center justify-between gap-2">
+            <button onclick="openSupplierAccountEncoded('${encodeURIComponent(g.supplier)}')" class="w-full text-right rounded-lg border border-slate-800 bg-slate-900/70 hover:border-amber-500/40 px-3 py-2 flex items-center justify-between gap-2">
               <span class="min-w-0"><span class="block text-xs font-bold text-slate-100 truncate">${escapeHTML(g.supplier)}</span><span class="text-[10px] text-slate-500">${g.invoices.length} فاتورة · مدفوع ${formatMoney(g.paid)}</span></span>
               <span class="shrink-0 text-xs font-black ${g.remaining>0?'text-rose-300':'text-emerald-300'}">${formatMoney(g.remaining)} ${g.remaining>0?'متبقي':'مسدد'}</span>
             </button>`).join('')}</div>` : '<div class="text-center text-xs text-slate-500 py-3">لا توجد فواتير مسجلة بعد.</div>'}
         </div>`;
+    }
+
+    function openSupplierAccountEncoded(value) {
+      try { openSupplierAccount(decodeURIComponent(value)); } catch (e) { showToast('تعذر فتح كشف المورد.', 'error'); }
+    }
+
+    function printSupplierAccountEncoded(value) {
+      try { printSupplierAccount(decodeURIComponent(value)); } catch (e) { showToast('تعذر تجهيز كشف الطباعة.', 'error'); }
     }
 
     function openSupplierAccount(supplier) {
@@ -2065,7 +2073,7 @@
         <div class="rounded-xl border border-amber-500/30 bg-slate-950/70 p-3">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
             <div><h3 class="font-black text-amber-300">كشف حساب: ${escapeHTML(supplier)}</h3><p class="text-[10px] text-slate-400">عدد الفواتير: ${invoices.length}</p></div>
-            <div class="flex gap-2"><button onclick="renderSupplierLedger()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">رجوع</button><button onclick="printSupplierAccount(${JSON.stringify(supplier).replace(/</g,'\\u003c')})" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
+            <div class="flex gap-2"><button onclick="renderSupplierLedger()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">رجوع</button><button onclick="printSupplierAccountEncoded('${encodeURIComponent(supplier)}')" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
           </div>
           <div class="flex flex-wrap gap-3 text-xs mb-3"><span>الفواتير: <b class="text-amber-300">${formatMoney(group.total)}</b></span><span>المدفوع: <b class="text-emerald-300">${formatMoney(group.paid)}</b></span><span>المتبقي: <b class="text-rose-300">${formatMoney(group.remaining)}</b></span></div>
           <div class="overflow-x-auto"><table class="w-full text-right text-[11px] min-w-[560px]"><thead><tr class="text-slate-400 bg-slate-900"><th class="p-2">التاريخ</th><th class="p-2">الفاتورة</th><th class="p-2">الإجمالي</th><th class="p-2">المدفوع</th><th class="p-2">المتبقي</th></tr></thead><tbody>${body}</tbody></table></div>
