@@ -292,7 +292,7 @@
   <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
 
   <!-- الشريط العلوي للمكتب -->
-  <header class="no-print sticky top-0 z-40 glass-panel border-b border-slate-700/70 shadow-xl">
+  <header id="app-header" class="no-print sticky top-0 z-40 glass-panel border-b border-slate-700/70 shadow-xl">
     <button onclick="openModal('modal-about')" title="حول التطبيق" aria-label="حول التطبيق" class="sm:hidden absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-800/90 border border-slate-600 text-slate-200 text-sm flex items-center justify-center active:bg-slate-700">ℹ️</button>
     <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- الهوية والشعار -->
@@ -366,6 +366,9 @@
       </div>
     </nav>
   </header>
+
+  <!-- زر عودة صغير يظهر داخل الأقسام فقط بعد إخفاء القائمة الرئيسية -->
+  <button id="btn-back-home" onclick="switchMainTab('home')" class="hidden no-print fixed top-3 right-3 z-50 px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm shadow-lg" aria-label="العودة إلى الرئيسية">← الرئيسية</button>
 
   <!-- الشريط المالي التنفيذي (KPI Cards) — ظاهر دائماً -->
   <section id="kpi-strip" class="hidden no-print max-w-[1440px] w-full mx-auto px-3 sm:px-5 pt-4">
@@ -1478,7 +1481,11 @@
       if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false;
       activeMainTab = tab;
       const kpis = document.getElementById('kpi-strip');
-      if (kpis) kpis.classList.toggle('hidden', tab !== 'dashboard');
+      if (kpis) kpis.classList.toggle('hidden', tab !== 'home');
+      const header = document.getElementById('app-header');
+      const backHome = document.getElementById('btn-back-home');
+      if (header) header.classList.toggle('hidden', tab !== 'home');
+      if (backHome) backHome.classList.toggle('hidden', tab === 'home');
 
       // Toggle every section independently; a missing nav button must never block a screen.
       tabs.forEach(t => {
