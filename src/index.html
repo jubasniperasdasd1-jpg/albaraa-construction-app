@@ -1547,9 +1547,13 @@
             ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             : 'bg-slate-800 text-slate-400 border-slate-700';
         const cost = stageCosts[st.id] || 0;
+        const budget = Math.max(0, Number(st.budget) || 0);
+        const overBudget = budget > 0 && cost > budget;
+        const budgetPct = budget > 0 ? Math.round((cost / budget) * 100) : 0;
+        const remaining = budget - cost;
 
         return `
-          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="bg-slate-900/90 border ${overBudget ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${
@@ -1557,8 +1561,9 @@
                 }">${st.status === 'done' ? '✓' : st.id}</span>
                 <span class="text-xs sm:text-sm font-extrabold text-white">${escapeHTML(st.name)}</span>
               </div>
-              <div class="flex items-center gap-2">
-                ${cost > 0 ? `<span class="text-[11px] font-bold text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded-lg border border-rose-500/25">تكلفة المرحلة: ${formatMoney(cost)}</span>` : ''}
+              <div class="flex flex-wrap items-center gap-2">
+                ${cost > 0 ? `<span class="text-[11px] font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded-lg">التكلفة: ${formatMoney(cost)}</span>` : ''}
+                ${budget > 0 ? `<span class="text-[11px] font-bold ${overBudget ? 'text-rose-300 bg-rose-500/10 border-rose-500/30' : 'text-sky-300 bg-sky-500/10 border-sky-500/25'} border px-2 py-0.5 rounded-lg">${overBudget ? 'تجاوز الميزانية' : 'المتبقي'}: ${formatMoney(Math.abs(remaining))} · ${budgetPct}%</span>` : ''}
                 <select onchange="updateStageStatus(${st.id}, this.value)"
                   class="text-[11px] font-bold rounded-lg px-2 py-1 border focus:outline-none ${badgeStyle} bg-slate-950">
                   <option value="pending" ${st.status === 'pending' ? 'selected' : ''}>لم يبدأ</option>
@@ -1568,6 +1573,17 @@
               </div>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="text-[10px] text-slate-400 font-bold">ميزانية المرحلة
+                <input type="number" min="0" step="any" value="${budget || ''}" placeholder="أدخل الميزانية (اختياري)"
+                  onchange="updateStageBudget(${st.id}, this.value)"
+                  class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-slate-100" />
+              </label>
+              <div class="text-[10px] text-slate-400 font-bold self-end pb-1">
+                ${budget > 0 ? `المصروف من الميزانية: <span class="${overBudget ? 'text-rose-300' : 'text-emerald-300'}">${budgetPct}%</span>` : 'أدخل ميزانية لمراقبة التجاوز'}
+              </div>
+            </div>
+            ${budget > 0 ? `<div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full rounded-full ${overBudget ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${Math.min(100,budgetPct)}%"></div></div>` : ''}
             <div class="flex items-center gap-3">
               <input type="range" min="0" max="100" step="5" value="${st.progress}"
                 oninput="updateStageProgress(${st.id}, this.value)"
@@ -1684,6 +1700,25 @@
       if (st.progress === 100) st.status = 'done';
       else if (st.progress === 0) st.status = 'pending';
       else st.status = 'in_progress';
+      saveState();
+      renderDashboard();
+    }
+
+    function updateStageBudget(stageId, rawValue) {
+      const st = state.stages.find(s => String(s.id) === String(stageId));
+      if (!st) return;
+      const raw = String(rawValue ?? '').trim();
+      if (raw === '') {
+        delete st.budget;
+      } else {
+        const value = Number(raw);
+        if (!Number.isFinite(value) || value < 0) {
+          alert('أدخل ميزانية صحيحة تساوي صفراً أو أكثر.');
+          renderDashboard();
+          return;
+        }
+        st.budget = value;
+      }
       saveState();
       renderDashboard();
     }
