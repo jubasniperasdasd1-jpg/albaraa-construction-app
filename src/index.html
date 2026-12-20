@@ -1269,7 +1269,7 @@
         units: buildInitialUnits(),
         workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, plans: [],
         siteLogs: [],
-        cashTransactions: [],
+        cashTransactions: [], workers: [], workerPayments: [], workerAccruals: [], workerDeductions: [],
         materialItems: [], materialMoves: [], warehouses: [{ id: 'main', name: 'المستودع الرئيسي' }, { id: 'site', name: 'مستودع موقع المشروع' }],
         capital: [],
       };
@@ -3638,86 +3638,37 @@
 
 
     /* ===== سجل العمال والرواتب: كل دفعة مرتبطة بحركة صرف واحدة في الصندوق ===== */
+
     const PAYROLL = (() => {
-      const workers = () => Array.isArray(state.workers) ? state.workers : (state.workers = []);
-      const payments = () => Array.isArray(state.workerPayments) ? state.workerPayments : (state.workerPayments = []);
-      const root = () => document.getElementById('payroll-root');
-      const paidFor = id => payments().filter(p => p.workerId === id).reduce((n,p) => n + (Number(p.amount)||0),0);
-      function render() {
-        const el = root(); if (!el) return;
-        const totalPaid = payments().reduce((n,p)=>n+(Number(p.amount)||0),0);
-        const active = workers().length;
-        const workerRows = workers().map(w => {
-          const paid = paidFor(w.id), monthly = Math.max(0,Number(w.monthlyWage)||0);
-          return '<tr class="border-b border-slate-700/60"><td class="p-2 font-bold">'+escapeHTML(w.name)+'</td><td class="p-2">'+escapeHTML(w.job||'—')+'</td><td class="p-2">'+formatMoney(monthly)+'</td><td class="p-2 text-emerald-300">'+formatMoney(paid)+'</td></tr>';
-        }).join('');
-        const paymentRows = payments().slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p => {
-          const w = workers().find(x=>x.id===p.workerId);
-          return '<tr class="border-b border-slate-700/60"><td class="p-2">'+escapeHTML(p.date||'')+'</td><td class="p-2">'+escapeHTML(w?.name||'عامل محذوف')+'</td><td class="p-2">'+escapeHTML(p.period||'دفعة')+'</td><td class="p-2 text-emerald-300 font-bold">'+formatMoney(p.amount)+'</td><td class="p-2">'+escapeHTML(p.note||'—')+'</td></tr>';
-        }).join('');
-        el.innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-400">عدد العمال المسجلين</div><div class="text-2xl font-black mt-1">${active}</div></div>
-            <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-400">إجمالي الدفعات المسجلة</div><div class="text-xl font-black text-emerald-300 mt-1">${formatMoney(totalPaid)}</div></div>
-            <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-400">عدد الدفعات</div><div class="text-2xl font-black mt-1">${payments().length}</div></div>
-          </div>
-          <div class="glass-panel rounded-2xl p-4">
-            <h2 class="font-extrabold text-amber-300 mb-3">👷 إضافة عامل / ورشة</h2>
-            <form onsubmit="PAYROLL.addWorker(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs font-bold">اسم العامل أو الورشة *<input id="pay-worker-name" required maxlength="120" class="w-full mt-1 px-3 py-2.5" placeholder="الاسم الكامل"></label>
-              <label class="text-xs font-bold">المهنة / الاختصاص<input id="pay-worker-job" maxlength="100" class="w-full mt-1 px-3 py-2.5" placeholder="حداد، نجار، معلم..."></label>
-              <label class="text-xs font-bold">الأجر الشهري المتفق عليه<input id="pay-worker-wage" type="number" min="0" step="0.01" value="0" class="w-full mt-1 px-3 py-2.5"></label>
-              <div class="sm:col-span-3"><button class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">حفظ العامل</button></div>
-            </form>
-          </div>
-          <div class="glass-panel rounded-2xl p-4">
-            <h2 class="font-extrabold text-amber-300 mb-3">💸 تسجيل دفعة أجر</h2>
-            <form onsubmit="PAYROLL.addPayment(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <label class="text-xs font-bold">العامل *<select id="pay-worker-id" required class="w-full mt-1 px-3 py-2.5"><option value="">اختر العامل</option>${workers().map(w=>'<option value="'+escapeHTML(w.id)+'">'+escapeHTML(w.name)+'</option>').join('')}</select></label>
-              <label class="text-xs font-bold">المبلغ *<input id="pay-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 px-3 py-2.5" placeholder="0"></label>
-              <label class="text-xs font-bold">تاريخ الدفع *<input id="pay-date" type="date" required value="${todayISO()}" class="w-full mt-1 px-3 py-2.5"></label>
-              <label class="text-xs font-bold">عن فترة / شهر<input id="pay-period" maxlength="80" class="w-full mt-1 px-3 py-2.5" placeholder="مثلاً: كانون الأول 2026"></label>
-              <label class="sm:col-span-2 lg:col-span-4 text-xs font-bold">ملاحظة<input id="pay-note" maxlength="500" class="w-full mt-1 px-3 py-2.5" placeholder="دفعة جزئية، سلفة، تسوية..."></label>
-              <div class="sm:col-span-2 lg:col-span-4"><button class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold" ${workers().length?'':'disabled'}>تسجيل الدفعة وربطها بالصندوق</button></div>
-            </form>
-            ${workers().length?'':'<p class="text-xs text-amber-300 mt-2">أضف عاملاً أولاً لتتمكن من تسجيل دفعة.</p>'}
-          </div>
-          <div class="glass-panel rounded-2xl p-4 overflow-x-auto">
-            <h2 class="font-extrabold text-amber-300 mb-3">كشف العمال</h2>
-            <table class="w-full text-xs text-right min-w-[560px]"><thead><tr class="text-slate-400"><th class="p-2">الاسم</th><th class="p-2">المهنة</th><th class="p-2">الأجر الشهري</th><th class="p-2">إجمالي المدفوع</th></tr></thead><tbody>${workerRows||'<tr><td colspan="4" class="p-4 text-center text-slate-400">لا يوجد عمال مسجلون بعد.</td></tr>'}</tbody></table>
-          </div>
-          <div class="glass-panel rounded-2xl p-4 overflow-x-auto">
-            <h2 class="font-extrabold text-amber-300 mb-3">سجل الدفعات</h2>
-            <table class="w-full text-xs text-right min-w-[650px]"><thead><tr class="text-slate-400"><th class="p-2">التاريخ</th><th class="p-2">العامل</th><th class="p-2">الفترة</th><th class="p-2">المبلغ</th><th class="p-2">ملاحظة</th></tr></thead><tbody>${paymentRows||'<tr><td colspan="5" class="p-4 text-center text-slate-400">لا توجد دفعات مسجلة.</td></tr>'}</tbody></table>
-          </div>
-          <p class="text-[11px] text-slate-400">ملاحظة: الأجر الشهري قيمة مرجعية، ولا يُنشئ استحقاقاً تلقائياً. كل دفعة مسجلة تُضاف مرة واحدة إلى مصروفات الصندوق، ولا يتم ترحيل الدفعات القديمة تلقائياً.</p>`;
+      const workers=()=>Array.isArray(state.workers)?state.workers:(state.workers=[]);
+      const payments=()=>Array.isArray(state.workerPayments)?state.workerPayments:(state.workerPayments=[]);
+      const accruals=()=>Array.isArray(state.workerAccruals)?state.workerAccruals:(state.workerAccruals=[]);
+      const deductions=()=>Array.isArray(state.workerDeductions)?state.workerDeductions:(state.workerDeductions=[]);
+      const root=()=>document.getElementById('payroll-root');
+      const sum=(arr,id)=>arr.filter(x=>x.workerId===id).reduce((n,x)=>n+(Number(x.amount)||0),0);
+      function balances(id){const earned=sum(accruals(),id),paid=sum(payments(),id),deducted=sum(deductions(),id);return {earned,paid,deducted,remaining:earned-paid-deducted};}
+      function render(){
+        const el=root();if(!el)return;
+        const totalEarned=accruals().reduce((n,x)=>n+(Number(x.amount)||0),0),totalPaid=payments().reduce((n,x)=>n+(Number(x.amount)||0),0),totalDue=workers().reduce((n,w)=>n+Math.max(0,balances(w.id).remaining),0);
+        const opts=workers().map(w=>'<option value="'+escapeHTML(w.id)+'">'+escapeHTML(w.name)+'</option>').join('');
+        const workerRows=workers().map(w=>{const b=balances(w.id);return '<tr class="border-b border-slate-700/60"><td class="p-2 font-bold">'+escapeHTML(w.name)+'</td><td class="p-2">'+escapeHTML(w.job||'—')+'</td><td class="p-2">'+formatMoney(b.earned)+'</td><td class="p-2 text-emerald-300">'+formatMoney(b.paid)+'</td><td class="p-2 text-amber-300">'+formatMoney(b.deducted)+'</td><td class="p-2 font-bold">'+formatMoney(b.remaining)+'</td><td class="p-2"><button type="button" class="text-sky-300 underline" onclick="PAYROLL.openLedger(' + "'" + escapeHTML(w.id) + "'" + ')">كشف الحساب</button></td></tr>';}).join('');
+        const paymentRows=payments().slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>'<tr><td class="p-2">'+escapeHTML(p.date||'')+'</td><td class="p-2">'+escapeHTML(workers().find(x=>x.id===p.workerId)?.name||'عامل محذوف')+'</td><td class="p-2">'+(p.kind==='advance'?'سلفة':'دفعة أجر')+'</td><td class="p-2">'+escapeHTML(p.period||'—')+'</td><td class="p-2">'+formatMoney(p.amount)+'</td></tr>').join('');
+        el.innerHTML=\`
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3"><div class="glass-panel rounded-2xl p-4">العمال<strong class="block text-2xl">\${workers().length}</strong></div><div class="glass-panel rounded-2xl p-4">الاستحقاقات<strong class="block text-xl">\${formatMoney(totalEarned)}</strong></div><div class="glass-panel rounded-2xl p-4">المدفوع والسلف<strong class="block text-xl text-emerald-300">\${formatMoney(totalPaid)}</strong></div><div class="glass-panel rounded-2xl p-4">المتبقي المستحق<strong class="block text-xl text-amber-300">\${formatMoney(totalDue)}</strong></div></div>
+          <div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">إضافة عامل</h2><form onsubmit="PAYROLL.addWorker(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="text-xs font-bold">الاسم *<input id="pay-worker-name" required maxlength="120" class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs font-bold">المهنة<input id="pay-worker-job" maxlength="100" class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs font-bold">الأجر الشهري المرجعي<input id="pay-worker-wage" type="number" min="0" step="0.01" value="0" class="w-full mt-1 px-3 py-2.5"></label><button class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">حفظ العامل</button></form></div>
+          <div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">إثبات استحقاق أجر</h2><form onsubmit="PAYROLL.addAccrual(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="text-xs">العامل *<select id="acc-worker" required class="w-full mt-1 px-3 py-2.5"><option value="">اختر</option>\${opts}</select></label><label class="text-xs">المبلغ المستحق *<input id="acc-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs">الفترة *<input id="acc-period" required maxlength="80" placeholder="كانون الأول 2026" class="w-full mt-1 px-3 py-2.5"></label><button class="px-5 py-2.5 rounded-xl bg-sky-700 text-white font-extrabold">إثبات الاستحقاق</button></form><p class="text-xs text-slate-400 mt-2">لا تؤثر هذه العملية على الصندوق.</p></div>
+          <div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">تسجيل دفعة أو سلفة</h2><form onsubmit="PAYROLL.addPayment(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"><label class="text-xs">العامل *<select id="pay-worker-id" required class="w-full mt-1 px-3 py-2.5"><option value="">اختر</option>\${opts}</select></label><label class="text-xs">النوع<select id="pay-kind" class="w-full mt-1 px-3 py-2.5"><option value="wage">دفعة أجر</option><option value="advance">سلفة</option></select></label><label class="text-xs">المبلغ *<input id="pay-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs">التاريخ *<input id="pay-date" type="date" required value="\${todayISO()}" class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs">الفترة<input id="pay-period" maxlength="80" class="w-full mt-1 px-3 py-2.5"></label><label class="sm:col-span-2 text-xs">ملاحظة<input id="pay-note" maxlength="500" class="w-full mt-1 px-3 py-2.5"></label><button class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">تسجيل وربط بالصندوق</button></form></div>
+          <div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">تسجيل استقطاع</h2><form onsubmit="PAYROLL.addDeduction(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="text-xs">العامل *<select id="ded-worker" required class="w-full mt-1 px-3 py-2.5"><option value="">اختر</option>\${opts}</select></label><label class="text-xs">المبلغ *<input id="ded-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 px-3 py-2.5"></label><label class="text-xs">السبب *<input id="ded-reason" required maxlength="160" class="w-full mt-1 px-3 py-2.5"></label><button class="px-5 py-2.5 rounded-xl bg-rose-700 text-white font-extrabold">حفظ الاستقطاع</button></form><p class="text-xs text-slate-400 mt-2">الاستقطاع يخفض المستحق ولا يغيّر الصندوق. السلفة تسجل كدفعة نقدية.</p></div>
+          <div class="glass-panel rounded-2xl p-4 overflow-x-auto"><h2 class="font-extrabold text-amber-300 mb-3">كشف العمال والأرصدة</h2><table class="w-full text-xs text-right min-w-[780px]"><thead><tr><th class="p-2">الاسم</th><th class="p-2">المهنة</th><th class="p-2">الاستحقاق</th><th class="p-2">المدفوع</th><th class="p-2">الاستقطاع</th><th class="p-2">المتبقي</th><th class="p-2">التفاصيل</th></tr></thead><tbody>\${workerRows||'<tr><td colspan="7" class="p-4 text-center">لا يوجد عمال.</td></tr>'}</tbody></table></div>
+          <div class="glass-panel rounded-2xl p-4 overflow-x-auto"><h2 class="font-extrabold text-amber-300 mb-3">سجل الدفعات والسلف</h2><table class="w-full text-xs text-right min-w-[600px]"><thead><tr><th class="p-2">التاريخ</th><th class="p-2">العامل</th><th class="p-2">النوع</th><th class="p-2">الفترة</th><th class="p-2">المبلغ</th></tr></thead><tbody>\${paymentRows||'<tr><td colspan="5" class="p-4 text-center">لا توجد دفعات.</td></tr>'}</tbody></table></div>
+          <p class="text-xs text-slate-400">الأجر الشهري مرجعي ولا ينشئ استحقاقاً تلقائياً. سجّل كل فترة مرة واحدة. لا يتم ترحيل الدفعات القديمة تلقائياً.</p>\`;
       }
-      function addWorker(e) {
-        e.preventDefault();
-        const name = document.getElementById('pay-worker-name').value.trim();
-        const job = document.getElementById('pay-worker-job').value.trim();
-        const monthlyWage = Number(document.getElementById('pay-worker-wage').value)||0;
-        if (!name || monthlyWage < 0) return showToast('تحقق من اسم العامل والأجر.','error');
-        workers().push({id:genId('worker'),name,job,monthlyWage,createdAt:Date.now()});
-        saveState(); render(); showToast('تم حفظ العامل.','success');
-      }
-      function addPayment(e) {
-        e.preventDefault();
-        const workerId = document.getElementById('pay-worker-id').value;
-        const worker = workers().find(w=>w.id===workerId);
-        const amount = Number(document.getElementById('pay-amount').value)||0;
-        const date = document.getElementById('pay-date').value;
-        const period = document.getElementById('pay-period').value.trim();
-        const note = document.getElementById('pay-note').value.trim();
-        if (!worker || !(amount>0) || !date) return showToast('أدخل العامل والمبلغ والتاريخ بشكل صحيح.','error');
-        const payment = {id:genId('wpay'),workerId,amount,date,period,note};
-        const tx = CASH.add({date,type:'out',category:'أجور ورواتب',description:'أجر: '+worker.name,amount,note,source:'payroll',sourceId:payment.id});
-        if (!tx) return showToast('تعذر ربط الدفعة بالصندوق؛ لم يتم حفظها.','error');
-        payment.cashTransactionId = tx.id;
-        payments().push(payment);
-        saveState(); render(); showToast('تم تسجيل دفعة الأجر وربطها بالصندوق.','success');
-      }
-      return {render,addWorker,addPayment};
+      function addWorker(e){e.preventDefault();const name=document.getElementById('pay-worker-name').value.trim(),job=document.getElementById('pay-worker-job').value.trim(),monthlyWage=Number(document.getElementById('pay-worker-wage').value)||0;if(!name||monthlyWage<0)return showToast('تحقق من بيانات العامل.','error');workers().push({id:genId('worker'),name,job,monthlyWage});saveState();render();showToast('تم حفظ العامل.','success');}
+      function addAccrual(e){e.preventDefault();const workerId=document.getElementById('acc-worker').value,amount=Number(document.getElementById('acc-amount').value)||0,period=document.getElementById('acc-period').value.trim();if(!workers().some(w=>w.id===workerId)||!(amount>0)||!period)return showToast('أدخل بيانات الاستحقاق بشكل صحيح.','error');if(accruals().some(x=>x.workerId===workerId&&x.period.toLowerCase()===period.toLowerCase()))return showToast('استحقاق هذه الفترة مسجل مسبقاً.','warn');accruals().push({id:genId('accr'),workerId,amount,period,date:todayISO()});saveState();render();showToast('تم إثبات الاستحقاق دون حركة نقدية.','success');}
+      function addPayment(e){e.preventDefault();const workerId=document.getElementById('pay-worker-id').value,worker=workers().find(w=>w.id===workerId),amount=Number(document.getElementById('pay-amount').value)||0,date=document.getElementById('pay-date').value,period=document.getElementById('pay-period').value.trim(),note=document.getElementById('pay-note').value.trim(),kind=document.getElementById('pay-kind').value;if(!worker||!(amount>0)||!date)return showToast('أدخل العامل والمبلغ والتاريخ.','error');const payment={id:genId('wpay'),workerId,amount,date,period,note,kind};const tx=CASH.add({date,type:'out',category:'أجور ورواتب',description:(kind==='advance'?'سلفة عامل: ':'أجر: ')+worker.name,amount,note,source:'payroll',sourceId:payment.id});if(!tx)return showToast('تعذر ربط الدفعة بالصندوق؛ لم تحفظ.','error');payment.cashTransactionId=tx.id;payments().push(payment);saveState();render();showToast('تم تسجيل الدفعة وربطها بالصندوق.','success');}
+      function addDeduction(e){e.preventDefault();const workerId=document.getElementById('ded-worker').value,amount=Number(document.getElementById('ded-amount').value)||0,reason=document.getElementById('ded-reason').value.trim();if(!workers().some(w=>w.id===workerId)||!(amount>0)||!reason)return showToast('أدخل بيانات الاستقطاع بشكل صحيح.','error');if(amount>balances(workerId).remaining)return showToast('الاستقطاع أكبر من المستحق المتبقي.','error');deductions().push({id:genId('ded'),workerId,amount,reason,date:todayISO()});saveState();render();showToast('تم تسجيل الاستقطاع.','success');}
+      function openLedger(id){const w=workers().find(x=>x.id===id);if(!w)return;const b=balances(id);const items=[...accruals().filter(x=>x.workerId===id).map(x=>({...x,kind:'استحقاق',detail:x.period||''})),...payments().filter(x=>x.workerId===id).map(x=>({...x,kind:x.kind==='advance'?'سلفة':'دفعة',detail:x.period||''})),...deductions().filter(x=>x.workerId===id).map(x=>({...x,kind:'استقطاع',detail:x.reason||''}))].sort((a,c)=>(a.date||'').localeCompare(c.date||''));const rows=items.map(x=>'<tr><td>'+escapeHTML(x.date||'')+'</td><td>'+escapeHTML(x.kind)+'</td><td>'+escapeHTML(x.detail)+'</td><td>'+formatMoney(x.amount)+'</td></tr>').join('');const win=window.open('','_blank','width=900,height=700');if(!win)return showToast('اسمح بفتح نافذة كشف الحساب.','warn');win.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب العامل</title><style>body{font-family:Arial;margin:28px;color:#172033}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:9px;text-align:right}</style><h2>كشف حساب: '+escapeHTML(w.name)+'</h2><p>الاستحقاق: '+formatMoney(b.earned)+' | المدفوع: '+formatMoney(b.paid)+' | الاستقطاع: '+formatMoney(b.deducted)+' | المتبقي: '+formatMoney(b.remaining)+'</p><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>window.print();<\\/script></html>');win.document.close();}
+      return {render,addWorker,addAccrual,addPayment,addDeduction,openLedger};
     })();
 
     /* ===== الصندوق المالي: سجل موحد مع كشف فترة وطباعة ===== */
