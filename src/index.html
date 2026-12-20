@@ -3289,6 +3289,9 @@
       }
       function render() {
         const el = root(); if (!el) return;
+        const filterFrom = document.getElementById('sl-filter-from')?.value || '';
+        const filterTo = document.getElementById('sl-filter-to')?.value || '';
+        const filterStage = document.getElementById('sl-filter-stage')?.value || '';
         const rows = filteredRows();
         const count = logs().length;
         const workers = rows.reduce((n,x) => n + (Number(x.workers) || 0), 0);
@@ -3312,9 +3315,9 @@
           <div class="glass-panel rounded-2xl p-4">
             <div class="flex items-center justify-between gap-2 mb-3"><h2 class="font-extrabold text-amber-300">تصفية وطباعة التقارير</h2><span class="text-xs text-slate-400">${rows.length} نتيجة</span></div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs font-bold">من تاريخ<input id="sl-filter-from" type="date" onchange="SITE.render()" class="${inp} mt-1"></label>
-              <label class="text-xs font-bold">إلى تاريخ<input id="sl-filter-to" type="date" onchange="SITE.render()" class="${inp} mt-1"></label>
-              <label class="text-xs font-bold">المرحلة<select id="sl-filter-stage" onchange="SITE.render()" class="${inp} mt-1"><option value="">كل المراحل</option>${(state.stages || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+              <label class="text-xs font-bold">من تاريخ<input id="sl-filter-from" type="date" value="${esc(filterFrom)}" onchange="SITE.render()" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">إلى تاريخ<input id="sl-filter-to" type="date" value="${esc(filterTo)}" onchange="SITE.render()" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">المرحلة<select id="sl-filter-stage" data-selected="${esc(filterStage)}" onchange="SITE.render()" class="${inp} mt-1"><option value="">كل المراحل</option>${(state.stages || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
             </div>
             <div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="SITE.printReport()" class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">🖨️ طباعة التقرير المحدد</button><button type="button" onclick="SITE.clearFilters()" class="px-4 py-2.5 rounded-xl bg-slate-700 text-slate-100 font-bold">مسح التصفية</button></div>
           </div>
