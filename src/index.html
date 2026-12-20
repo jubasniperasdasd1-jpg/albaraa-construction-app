@@ -136,6 +136,9 @@
       }
     }
 
+    /* Core visibility must work even when the Tailwind CDN is unavailable in Android/offline WebView. */
+    .hidden { display: none !important; }
+
     /* Al Baraa V2 — premium responsive visual refresh (presentation only) */
     :root { color-scheme: dark; }
     body {
