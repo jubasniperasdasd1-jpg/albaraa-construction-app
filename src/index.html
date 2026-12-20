@@ -1772,7 +1772,7 @@
 
       if (editId) {
         const previous = state.purchases.find(p => p.id === editId);
-        if (previous) MAT.voidPurchaseReceipt(previous);
+        if (previous && !MAT.voidPurchaseReceipt(previous)) return;
         MAT.receivePurchase(entry);
         const idx = state.purchases.findIndex(p => p.id === editId);
         if (idx !== -1) state.purchases[idx] = entry;
@@ -1819,7 +1819,7 @@
         'حذف فاتورة المشتريات؟',
         `هل تريد حذف فاتورة «${p.itemName}» بتاريخ ${p.date} ومبلغ ${formatMoney(p.total)}؟`,
         () => {
-          MAT.voidPurchaseReceipt(p);
+          if (!MAT.voidPurchaseReceipt(p)) return;
           state.purchases = state.purchases.filter(x => x.id !== id);
           saveState();
           renderKPIsAndHeader();
@@ -3243,13 +3243,18 @@
           '<label class="col-span-2 text-xs">الصنف<select id="mat-item" class="'+inp+' mt-1">'+itemOpts()+'</select></label>'+
           '<label class="text-xs">نوع الحركة<select id="mat-type" onchange="MAT.toggle()" class="'+inp+' mt-1"><option value="in">استلام / إدخال</option><option value="out">صرف للمشروع</option><option value="transfer">تحويل بين مستودعين</option></select></label>'+
           '<label class="text-xs">الكمية<input id="mat-qty" type="number" min="0.001" step="any" class="'+inp+' mt-1" placeholder="0"></label>'+
+          '<label id="mat-stage-wrap" class="col-span-2 text-xs hidden">مرحلة التنفيذ المرتبطة بالصرف<select id="mat-stage" class="'+inp+' mt-1"><option value="">غير محددة</option>'+state.stages.map(s=>'<option value="'+s.id+'">'+s.id+'. '+escapeHTML(s.name)+'</option>').join('')+'</select></label>'+
           '<label id="mat-from-wrap" class="text-xs hidden">من مستودع<select id="mat-from" class="'+inp+' mt-1">'+storeOpts('main')+'</select></label>'+
           '<label id="mat-to-wrap" class="text-xs">إلى مستودع<select id="mat-to" class="'+inp+' mt-1">'+storeOpts('main')+'</select></label>'+
           '<label class="text-xs">التاريخ<input id="mat-date" type="date" value="'+todayISO()+'" class="'+inp+' mt-1"></label>'+
           '<label class="text-xs">مرجع / ملاحظة<input id="mat-note" class="'+inp+' mt-1" placeholder="فاتورة أو اسم الموقع"></label></div>'+
           '<button onclick="MAT.addMove()" class="w-full mt-3 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">تسجيل الحركة</button>'+
-          '<p class="text-[11px] text-slate-400 mt-2">الصرف والتحويل لا يسمحان بتجاوز الرصيد المتاح.</p>'
+          '<p class="text-[11px] text-slate-400 mt-2">الصرف والتحويل لا يسمحان بتجاوز الرصيد المتاح. اربط الصرف بمرحلة التنفيذ لاحتساب استهلاكها.</p>'
           : '<p class="text-sm text-slate-400">عرّف صنفاً أولاً حتى تتمكن من تسجيل الحركات.</p>')+'</div></div>'+
+          '<div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">📊 تقرير استهلاك المواد حسب المرحلة</h2>'+
+          (moves().some(m=>m.type==='out'&&!m.void)?'<div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2">المرحلة</th><th class="p-2">الصنف</th><th class="p-2">الكمية المصروفة</th></tr></thead><tbody>'+
+          (()=>{const groups={};moves().filter(m=>m.type==='out'&&!m.void).forEach(m=>{const st=state.stages.find(s=>String(s.id)===String(m.stageId));const it=items().find(i=>i.id===m.itemId);const key=(m.stageId==null?'none':String(m.stageId))+'|'+m.itemId;if(!groups[key])groups[key]={stage:st?st.name:'غير محددة',item:it?it.name:'صنف محذوف',unit:it?it.unit:'',qty:0};groups[key].qty+=n(m.qty);});return Object.values(groups).sort((a,b)=>a.stage.localeCompare(b.stage,'ar')).map(x=>'<tr class="border-b border-slate-800"><td class="p-2">'+escapeHTML(x.stage)+'</td><td class="p-2">'+escapeHTML(x.item)+'</td><td class="p-2 font-bold text-amber-300">'+fmt(x.qty)+' '+escapeHTML(x.unit)+'</td></tr>').join('');})()+
+          '</tbody></table></div>':'<p class="text-sm text-slate-400">سجّل حركات «صرف للمشروع» واربطها بمراحل التنفيذ ليظهر التقرير هنا.</p>')+'</div>'+
           '<div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">📦 أرصدة المستودعات</h2>'+
           (items().length ? '<div class="space-y-3">'+items().map(i=>'<div class="rounded-xl border border-slate-700 bg-slate-950/40 p-3"><div class="flex justify-between gap-2"><div class="font-bold">'+escapeHTML(i.name)+' <span class="text-xs text-slate-400">('+escapeHTML(i.unit)+')</span></div><div class="font-black tabular-nums '+(total(i.id)<=n(i.minQty)?'text-rose-300':'text-emerald-300')+'">'+fmt(total(i.id))+' '+escapeHTML(i.unit)+'</div></div><div class="grid grid-cols-2 gap-2 mt-2 text-xs">'+stores().map(w=>'<div class="bg-slate-900 rounded-lg p-2"><div class="text-slate-400">'+escapeHTML(w.name)+'</div><b>'+fmt(stock(i.id,w.id))+' '+escapeHTML(i.unit)+'</b></div>').join('')+'</div><div class="text-[10px] mt-2 '+(total(i.id)<=n(i.minQty)?'text-rose-300':'text-slate-400')+'">'+(total(i.id)<=n(i.minQty)?'⚠️ وصل الصنف إلى حد التنبيه':'حد التنبيه: '+fmt(i.minQty))+'</div></div>').join('')+'</div>' : '<p class="text-sm text-slate-400">لا توجد أصناف مسجلة بعد.</p>')+'</div>'+
           '<div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">🧾 آخر حركات المخزون</h2>'+
@@ -3257,10 +3262,18 @@
       }
       const stockableCategories = ['steel','cement','sand','gravel','blocks','stone','plumbing_elec','finishing'];
       function voidPurchaseReceipt(p) {
-        if (!p || !p.inventoryMoveId) return;
+        if (!p || !p.inventoryMoveId) return true;
         const old = moves().find(m => m.id === p.inventoryMoveId);
-        if (old) old.void = true;
+        if (old && !old.void) {
+          const remainingAfterReversal = stock(old.itemId, old.to || 'main') - n(old.qty);
+          if (remainingAfterReversal < -1e-9) {
+            showToast('لا يمكن تعديل أو حذف الفاتورة: جزء من كميتها صُرف أو نُقل من المستودع. صحّح حركات المخزون أولاً.', 'error');
+            return false;
+          }
+          old.void = true;
+        }
         p.inventoryMoveId = null;
+        return true;
       }
       function receivePurchase(p) {
         if (!p || !stockableCategories.includes(p.category) || !(n(p.qty) > 0)) return;
@@ -3281,7 +3294,7 @@
         render,
         voidPurchaseReceipt,
         receivePurchase,
-        toggle() { const t=g('mat-type'); if(!t)return; const tr=t.value==='transfer', out=t.value==='out'; g('mat-from-wrap').classList.toggle('hidden',!tr&&!out); g('mat-to-wrap').classList.toggle('hidden',!tr); },
+        toggle() { const t=g('mat-type'); if(!t)return; const tr=t.value==='transfer', out=t.value==='out'; g('mat-from-wrap').classList.toggle('hidden',!tr&&!out); g('mat-to-wrap').classList.toggle('hidden',!tr); g('mat-stage-wrap').classList.toggle('hidden',!out); },
         addItem() {
           const name=(g('mat-name')?.value||'').trim(), unit=(g('mat-unit')?.value||'').trim(), min=n(g('mat-min')?.value);
           if(!name||!unit)return showToast('أدخل اسم المادة ووحدة القياس','warn');
@@ -3290,12 +3303,12 @@
           saveState(); render(); showToast('تمت إضافة الصنف','success');
         },
         addMove() {
-          const itemId=g('mat-item')?.value,type=g('mat-type')?.value,qty=n(g('mat-qty')?.value),from=g('mat-from')?.value,to=g('mat-to')?.value,date=g('mat-date')?.value,note=(g('mat-note')?.value||'').trim();
+          const itemId=g('mat-item')?.value,type=g('mat-type')?.value,qty=n(g('mat-qty')?.value),from=g('mat-from')?.value,to=g('mat-to')?.value,date=g('mat-date')?.value,note=(g('mat-note')?.value||'').trim(),stageId=g('mat-stage')?.value||null;
           if(!itemId||!date||!(qty>0))return showToast('أكمل الصنف والكمية والتاريخ','warn');
           if(type==='out'&&qty>stock(itemId,from)+1e-9)return showToast('الرصيد غير كافٍ في المستودع المحدد','error');
           if(type==='transfer'&&(!from||!to||from===to))return showToast('اختر مستودعين مختلفين','warn');
           if(type==='transfer'&&qty>stock(itemId,from)+1e-9)return showToast('الرصيد غير كافٍ لإتمام التحويل','error');
-          moves().unshift({id:uid(),itemId,type,qty,from:type==='in'?'':from,to:type==='out'?'':to,date,note,createdAt:new Date().toISOString()});
+          moves().unshift({id:uid(),itemId,type,qty,from:type==='in'?'':from,to:type==='out'?'':to,date,note,stageId:type==='out'&&stageId?Number(stageId):null,createdAt:new Date().toISOString()});
           saveState(); render(); showToast('تم تسجيل حركة المخزون','success');
         }
       };
