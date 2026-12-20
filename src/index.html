@@ -1462,17 +1462,28 @@
        ========================================================================= */
 
     function switchMainTab(tab) {
-      if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false; /* هذه التبويبات خاصة بمحضر واحد */
+      const tabs = ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'];
+      if (!tabs.includes(tab)) {
+        if (typeof showToast === 'function') showToast('القسم المطلوب غير معروف', 'error');
+        return false;
+      }
+      const target = document.getElementById(`tab-${tab}`);
+      if (!target) {
+        if (typeof showToast === 'function') showToast('تعذر العثور على شاشة القسم: ' + tab, 'error');
+        return false;
+      }
+      if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false;
       activeMainTab = tab;
-      document.getElementById('kpi-strip').classList.toggle('hidden', tab !== 'dashboard');
-      ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
+      const kpis = document.getElementById('kpi-strip');
+      if (kpis) kpis.classList.toggle('hidden', tab !== 'dashboard');
+
+      // Toggle every section independently; a missing nav button must never block a screen.
+      tabs.forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`nav-${t}`);
-        // Keep navigation resilient if a section is conditionally unavailable.
-        if (!sec || !btn) return;
-        const isActive = t === tab;
-        sec.classList.toggle('hidden', !isActive);
-        if (isActive) {
+        if (!btn) return;
+        if (t === tab) {
           btn.className = 'nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow';
           btn.setAttribute('aria-current', 'page');
         } else {
@@ -1480,7 +1491,13 @@
           btn.removeAttribute('aria-current');
         }
       });
-      renderCurrentView();
+      try {
+        renderCurrentView();
+      } catch (error) {
+        console.error('Navigation render failed:', tab, error);
+        if (typeof showToast === 'function') showToast('تم فتح القسم، لكن حدث خطأ أثناء تحميل محتواه. أعد المحاولة أو راجع سجل الأخطاء.', 'error');
+      }
+      return true;
     }
 
     function openQuickPurchaseTab() {
