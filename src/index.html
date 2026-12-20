@@ -3331,6 +3331,8 @@
                 ${x.photo ? '<img src="'+x.photo+'" alt="صورة مرفقة بيومية الموقع" loading="lazy" class="mt-3 rounded-xl max-h-72 w-auto border border-slate-700">' : ''}
               </article>`).join('') + '</div>' : '<div class="text-center text-sm text-slate-400 py-8">لا توجد يوميات مطابقة للتصفية الحالية.</div>'}
           </div>`;
+        const stageFilter = document.getElementById('sl-filter-stage');
+        if (stageFilter) stageFilter.value = filterStage;
       }
       function clearFilters() {
         ['sl-filter-from','sl-filter-to','sl-filter-stage'].forEach(id => { const x=document.getElementById(id); if(x) x.value=''; });
