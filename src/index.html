@@ -3086,6 +3086,34 @@
       const f = computeFinancials();
       const area = document.getElementById('print-area');
       const soldUnits = state.units.filter(u => u.sale);
+      // نفس منطق تكلفة المراحل في لوحة التحكم: تكلفة المواد تُحمّل عند صرفها فقط.
+      const stageCosts = {};
+      const linkedStockPurchases = state.purchases.filter(p => p.inventoryMoveId && p.inventoryItemId && Number(p.qty) > 0);
+      const linkedPurchaseIds = new Set(linkedStockPurchases.map(p => p.id));
+      state.purchases.forEach(p => {
+        if (p.stageId && !linkedPurchaseIds.has(p.id)) stageCosts[p.stageId] = (stageCosts[p.stageId] || 0) + (Number(p.total) || 0);
+      });
+      const materialUnitCosts = {};
+      linkedStockPurchases.forEach(p => {
+        const key = String(p.inventoryItemId);
+        if (!materialUnitCosts[key]) materialUnitCosts[key] = { qty: 0, cost: 0 };
+        materialUnitCosts[key].qty += Number(p.qty) || 0;
+        materialUnitCosts[key].cost += Number(p.total) || 0;
+      });
+      Object.values(materialUnitCosts).forEach(b => { b.unitCost = b.qty > 0 ? b.cost / b.qty : 0; });
+      (Array.isArray(state.materialMoves) ? state.materialMoves : []).forEach(move => {
+        if (!move || move.void || move.type !== 'out' || !move.stageId) return;
+        const bucket = materialUnitCosts[String(move.itemId)];
+        if (bucket && bucket.unitCost > 0) stageCosts[move.stageId] = (stageCosts[move.stageId] || 0) + (Number(move.qty) || 0) * bucket.unitCost;
+      });
+      const budgetedStages = state.stages.filter(st => Math.max(0, Number(st.budget) || 0) > 0 || (stageCosts[st.id] || 0) > 0);
+      const totalStageBudget = budgetedStages.reduce((sum, st) => sum + Math.max(0, Number(st.budget) || 0), 0);
+      const totalStageCost = budgetedStages.reduce((sum, st) => sum + (stageCosts[st.id] || 0), 0);
+      const stageBudgetRows = budgetedStages.map(st => {
+        const budget = Math.max(0, Number(st.budget) || 0), cost = stageCosts[st.id] || 0;
+        const delta = budget - cost;
+        return `<tr><td style="border:1px solid #cbd5e1;padding:7px;">${escapeHTML(st.name)}</td><td style="border:1px solid #cbd5e1;padding:7px;">${budget > 0 ? formatMoney(budget) : 'غير محددة'}</td><td style="border:1px solid #cbd5e1;padding:7px;">${formatMoney(cost)}</td><td style="border:1px solid #cbd5e1;padding:7px;font-weight:800;color:${budget > 0 && delta < 0 ? '#be123c' : '#047857'}">${budget > 0 ? (delta < 0 ? 'تجاوز ' + formatMoney(Math.abs(delta)) : 'متبقي ' + formatMoney(delta)) : '—'}</td></tr>`;
+      }).join('');
 
       area.innerHTML = `
         <div style="direction:rtl; font-family:Cairo, sans-serif; color:#0f172a;">
@@ -3103,6 +3131,17 @@
             <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المقبوض الفعلي</div><strong style="font-size:16px;">${formatMoney(f.totalCollected)}</strong></div>
             <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المتبقي على المشترين</div><strong style="font-size:16px;">${formatMoney(f.totalReceivables)}</strong></div>
           </div>
+
+          <h3 style="font-size:14px;font-weight:800;margin:18px 0 8px;">مراقبة ميزانيات المراحل:</h3>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;font-size:11px;text-align:center;">
+            <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;">إجمالي ميزانيات المراحل<strong style="display:block;font-size:14px;">${formatMoney(totalStageBudget)}</strong></div>
+            <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;">التكلفة الفعلية للمراحل<strong style="display:block;font-size:14px;">${formatMoney(totalStageCost)}</strong></div>
+            <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;">${totalStageCost > totalStageBudget && totalStageBudget > 0 ? 'تجاوز الميزانيات' : 'المتبقي من الميزانيات'}<strong style="display:block;font-size:14px;color:${totalStageBudget > 0 && totalStageCost > totalStageBudget ? '#be123c' : '#047857'};">${totalStageBudget > 0 ? formatMoney(Math.abs(totalStageBudget-totalStageCost)) : 'لا توجد ميزانيات محددة'}</strong></div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:18px;">
+            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:7px;">المرحلة</th><th style="border:1px solid #cbd5e1;padding:7px;">الميزانية</th><th style="border:1px solid #cbd5e1;padding:7px;">التكلفة الفعلية</th><th style="border:1px solid #cbd5e1;padding:7px;">النتيجة</th></tr></thead>
+            <tbody>${stageBudgetRows || '<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:9px;text-align:center;">لا توجد ميزانيات أو تكاليف مراحل مسجلة</td></tr>'}</tbody>
+          </table>
 
           <h3 style="font-size:14px; font-weight:800; margin-bottom:8px;">ملخص المبيعات والذمم (${soldUnits.length} عقد):</h3>
           <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:20px;">
