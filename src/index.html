@@ -219,6 +219,63 @@
       #kpi-strip .glass-panel { padding: 12px !important; }
       main { padding-top: 14px !important; }
     }
+
+    /* Al Baraa V3 — redesigned executive home screen, scoped to dashboard only */
+    #tab-home { padding: 2px 0 24px; }
+    #tab-home .hm {
+      --bg: transparent; --b1:#d7a653; --b2:#b77b2d; --cd:rgba(17,29,46,.92);
+      --bd:rgba(148,163,184,.18); --tx:#edf2f8; --sub:#9aa9bb;
+      --pos:#45d49a; --neg:#fb7185;
+      background: transparent; border: 0; border-radius: 0; padding: 0; min-height: 0;
+    }
+    #tab-home .hm-top {
+      padding: 18px 20px; margin-bottom: 14px; border-radius: 20px;
+      background: linear-gradient(118deg,rgba(25,43,64,.98),rgba(12,23,39,.96));
+      border: 1px solid rgba(217,166,83,.24); box-shadow: 0 16px 38px rgba(0,0,0,.2);
+    }
+    #tab-home .hm-pn { color:#f5d69c; font-size:1.08rem; letter-spacing:-.02em; }
+    #tab-home .hm-tg {
+      border:1px solid rgba(217,166,83,.35); color:#f4d49a;
+      background:rgba(217,166,83,.09); border-radius:10px; padding:.48rem .8rem;
+    }
+    #tab-home .hm-btns { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+    #tab-home .hm-b {
+      min-height:48px; border:1px solid rgba(217,166,83,.22); border-radius:13px;
+      background:linear-gradient(135deg,#bd873e,#916027); box-shadow:0 7px 16px rgba(0,0,0,.16);
+      font-family:inherit; transition:transform .18s ease,filter .18s ease;
+    }
+    #tab-home .hm-b.o { background:linear-gradient(135deg,#254b65,#18354d); border-color:rgba(93,169,208,.25); }
+    #tab-home .hm-b:active { transform:translateY(1px); }
+    #tab-home .hm-cards { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding-bottom:18px; }
+    #tab-home .hm-card {
+      position:relative; min-width:0; min-height:145px; padding:17px 10px 15px;
+      gap:8px; border:1px solid rgba(148,163,184,.16); border-radius:17px;
+      background:linear-gradient(150deg,rgba(25,40,59,.98),rgba(13,25,41,.98));
+      box-shadow:0 9px 24px rgba(0,0,0,.14); transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+    }
+    #tab-home .hm-card:active { transform:scale(.985); }
+    #tab-home .hm-card:hover { border-color:rgba(217,166,83,.42); box-shadow:0 12px 28px rgba(0,0,0,.22); }
+    #tab-home .hm-ic {
+      width:48px; height:48px; border:1px solid rgba(217,166,83,.3); border-radius:14px;
+      color:#f0c77f; background:rgba(217,166,83,.1); font-size:1.45rem;
+    }
+    #tab-home .hm-ct { color:#dce6f1; font-size:.82rem; line-height:1.5; }
+    #tab-home .hm-cv { font-size:.88rem; font-weight:900; direction:rtl; overflow-wrap:anywhere; }
+    #tab-home .hm-fab { background:linear-gradient(145deg,#e0ad5b,#a86f27); box-shadow:0 10px 26px rgba(0,0,0,.35); }
+    #tab-home .hm-inp { border-radius:11px; border-color:rgba(148,163,184,.25); }
+    @media (min-width:900px) {
+      #tab-home .hm-cards { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+      #tab-home .hm-card { min-height:158px; }
+    }
+    @media (max-width:520px) {
+      #tab-home .hm-top { padding:14px; border-radius:16px; }
+      #tab-home .hm-btns { gap:7px; }
+      #tab-home .hm-b { min-height:46px; font-size:.72rem; }
+      #tab-home .hm-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      #tab-home .hm-card { min-height:132px; padding:13px 7px; }
+      #tab-home .hm-ic { width:43px; height:43px; font-size:1.3rem; }
+      #tab-home .hm-ct { font-size:.76rem; }
+    }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
