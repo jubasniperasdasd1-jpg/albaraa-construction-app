@@ -3280,15 +3280,22 @@
       const inp = 'w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100';
       const stageName = id => (state.stages || []).find(x => String(x.id) === String(id))?.name || 'مرحلة غير محددة';
       const esc = escapeHTML;
+      function filteredRows() {
+        const from = document.getElementById('sl-filter-from')?.value || '';
+        const to = document.getElementById('sl-filter-to')?.value || '';
+        const stage = document.getElementById('sl-filter-stage')?.value || '';
+        return logs().filter(x => (!from || (x.date || '') >= from) && (!to || (x.date || '') <= to) && (!stage || String(x.stageId || '') === stage))
+          .slice().sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      }
       function render() {
         const el = root(); if (!el) return;
-        const rows = logs().slice().sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-        const count = rows.length;
+        const rows = filteredRows();
+        const count = logs().length;
         const workers = rows.reduce((n,x) => n + (Number(x.workers) || 0), 0);
         el.innerHTML = `
           <div class="grid grid-cols-2 gap-3 mb-4">
-            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-amber-500"><div class="text-xs text-slate-400">عدد اليوميات المسجلة</div><div class="text-2xl font-black mt-1">${count}</div></div>
-            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-sky-500"><div class="text-xs text-slate-400">مجموع حضور العمال المسجل</div><div class="text-2xl font-black mt-1">${workers}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-amber-500"><div class="text-xs text-slate-400">إجمالي اليوميات</div><div class="text-2xl font-black mt-1">${count}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-sky-500"><div class="text-xs text-slate-400">حضور العمال ضمن النتائج</div><div class="text-2xl font-black mt-1">${workers}</div></div>
           </div>
           <div class="glass-panel rounded-2xl p-4">
             <div class="flex items-center justify-between gap-2 mb-3"><h2 class="font-extrabold text-amber-300">📋 تسجيل يومية موقع</h2><span class="text-[11px] text-slate-400">مرتبطة بالمشروع الحالي</span></div>
@@ -3303,15 +3310,42 @@
             </form>
           </div>
           <div class="glass-panel rounded-2xl p-4">
-            <div class="flex items-center justify-between mb-3"><h2 class="font-extrabold text-amber-300">سجل يوميات الموقع</h2><span class="text-xs text-slate-400">${count} سجل</span></div>
+            <div class="flex items-center justify-between gap-2 mb-3"><h2 class="font-extrabold text-amber-300">تصفية وطباعة التقارير</h2><span class="text-xs text-slate-400">${rows.length} نتيجة</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="text-xs font-bold">من تاريخ<input id="sl-filter-from" type="date" onchange="SITE.render()" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">إلى تاريخ<input id="sl-filter-to" type="date" onchange="SITE.render()" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">المرحلة<select id="sl-filter-stage" onchange="SITE.render()" class="${inp} mt-1"><option value="">كل المراحل</option>${(state.stages || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="SITE.printReport()" class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">🖨️ طباعة التقرير المحدد</button><button type="button" onclick="SITE.clearFilters()" class="px-4 py-2.5 rounded-xl bg-slate-700 text-slate-100 font-bold">مسح التصفية</button></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3"><h2 class="font-extrabold text-amber-300">سجل يوميات الموقع</h2><span class="text-xs text-slate-400">${rows.length} سجل</span></div>
             ${rows.length ? '<div class="space-y-3">' + rows.map(x => `
               <article class="rounded-xl border border-slate-700 bg-slate-900/50 p-3">
                 <div class="flex flex-wrap justify-between gap-2"><div class="font-extrabold text-amber-200">${esc(x.date)} · ${esc(stageName(x.stageId))}</div><div class="flex gap-2"><span class="text-xs text-slate-400">👷 ${Number(x.workers)||0} عامل</span><button onclick="SITE.remove('${esc(x.id)}')" class="text-xs text-rose-300 font-bold">حذف</button></div></div>
                 <div class="mt-2 text-sm whitespace-pre-wrap">${esc(x.work)}</div>
                 ${x.notes ? '<div class="mt-2 text-xs text-slate-300 whitespace-pre-wrap">ملاحظات: '+esc(x.notes)+'</div>' : ''}
                 ${x.photo ? '<img src="'+x.photo+'" alt="صورة مرفقة بيومية الموقع" loading="lazy" class="mt-3 rounded-xl max-h-72 w-auto border border-slate-700">' : ''}
-              </article>`).join('') + '</div>' : '<div class="text-center text-sm text-slate-400 py-8">لا توجد يوميات بعد. أضف أول تقرير للموقع من النموذج أعلاه.</div>'}
+              </article>`).join('') + '</div>' : '<div class="text-center text-sm text-slate-400 py-8">لا توجد يوميات مطابقة للتصفية الحالية.</div>'}
           </div>`;
+      }
+      function clearFilters() {
+        ['sl-filter-from','sl-filter-to','sl-filter-stage'].forEach(id => { const x=document.getElementById(id); if(x) x.value=''; });
+        render();
+      }
+      function printReport() {
+        const rows = filteredRows();
+        if (!rows.length) return showToast('لا توجد يوميات ضمن الفترة المحددة للطباعة','warn');
+        const from = document.getElementById('sl-filter-from')?.value || 'البداية';
+        const to = document.getElementById('sl-filter-to')?.value || 'حتى اليوم';
+        const stage = document.getElementById('sl-filter-stage')?.value || '';
+        const project = state.settings?.projectName || 'مشروع البراء';
+        const workerTotal = rows.reduce((n,x) => n + (Number(x.workers)||0),0);
+        const w = window.open('', '_blank');
+        if (!w) return showToast('يرجى السماح بفتح نافذة التقرير للطباعة','warn');
+        const cards = rows.map(x => '<section class="entry"><h3>'+esc(x.date)+' — '+esc(stageName(x.stageId))+'</h3><p><b>عدد العمال:</b> '+(Number(x.workers)||0)+'</p><p><b>الأعمال المنفذة:</b><br>'+esc(x.work).replace(/\n/g,'<br>')+'</p>'+(x.notes?'<p><b>ملاحظات واحتياجات:</b><br>'+esc(x.notes).replace(/\n/g,'<br>')+'</p>':'')+(x.photo?'<img src="'+x.photo+'" alt="صورة الموقع">':'')+'</section>').join('');
+        w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير يوميات الموقع</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:28px;line-height:1.7}h1{color:#172b46;margin-bottom:4px}.meta{color:#475569;border-bottom:2px solid #d5a34d;padding-bottom:12px}.summary{background:#f1f5f9;padding:12px;margin:16px 0;border-radius:8px}.entry{border:1px solid #cbd5e1;border-radius:9px;padding:14px;margin:12px 0;break-inside:avoid}.entry h3{margin:0 0 8px;color:#8a5a12}.entry p{margin:7px 0;white-space:normal}.entry img{max-width:100%;max-height:260px;object-fit:contain;display:block;margin-top:10px}@media print{body{margin:14mm}}</style><body><h1>تقرير يوميات الموقع</h1><div class="meta">'+esc(project)+'<br>الفترة: '+esc(from)+' إلى '+esc(to)+(stage?' | المرحلة: '+esc(stageName(stage)):' | جميع المراحل')+'</div><div class="summary">عدد اليوميات: '+rows.length+' — مجموع حضور العمال المسجل: '+workerTotal+'</div>'+cards+'<script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script></body></html>');
+        w.document.close();
       }
       function reset() {
         const d = document.getElementById('sl-date'); if (!d) return;
@@ -3366,24 +3400,8 @@
           state.siteLogs = logs().filter(x => x.id !== id); saveState(); render(); showToast('تم حذف اليومية','success');
         });
       }
-      return {render,save,reset,remove};
+      return {render,save,reset,remove,printReport,clearFilters};
     })();
-
-مبيعات وذمم) ✓', 'success');
-    }
-
-    function resetAllData() {
-      localStorage.removeItem(projKey(projIndex.active));
-      state = createEmptyState();
-      state.bannerDismissed = true;
-      saveState();
-      renderAll();
-      showToast('تم تصفير المشروع وبدء سجل نظيف ✓', 'info');
-    }
-
-    /* =========================================================================
-       12. التهيئة والعرض الشامل
-       ========================================================================= */
 
     function renderCurrentView() {
       if (activeMainTab === 'purchases') renderPurchasesTable();
