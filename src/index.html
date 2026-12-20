@@ -278,6 +278,7 @@
           <span>🧱</span><span>المشتريات والمصاريف</span>
           <span id="badge-purchases-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-amber-300">0</span>
         </button>
+        <button onclick="switchMainTab('site-logs')" id="nav-site-logs" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📋</span><span>يوميات الموقع</span></button>
         <button onclick="switchMainTab('materials')" id="nav-materials" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📦</span><span>المواد والمستودعات</span></button>
         <button onclick="switchMainTab('units')" id="nav-units"
           class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700">
@@ -715,6 +716,8 @@
 
     <section id="tab-parties" class="hidden"><div id="wk-root"></div></section>
     <section id="tab-projects" class="hidden"><div id="pr-root"></div></section>
+
+    <section id="tab-site-logs" class="hidden space-y-4"><div id="site-logs-root"></div></section>
 
     <section id="tab-settings" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1247,6 +1250,7 @@
         purchases: [],
         units: buildInitialUnits(),
         workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, plans: [],
+        siteLogs: [],
         materialItems: [], materialMoves: [], warehouses: [{ id: 'main', name: 'المستودع الرئيسي' }, { id: 'site', name: 'مستودع موقع المشروع' }],
         capital: [],
       };
@@ -1327,6 +1331,7 @@
           state = {
             ...createEmptyState(),
             ...parsed,
+            siteLogs: Array.isArray(parsed.siteLogs) ? parsed.siteLogs : [],
             settings: { ...createEmptyState().settings, ...(parsed.settings || {}) },
           };
         }
@@ -1383,7 +1388,7 @@
       if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false; /* هذه التبويبات خاصة بمحضر واحد */
       activeMainTab = tab;
       document.getElementById('kpi-strip').classList.toggle('hidden', tab !== 'dashboard');
-      ['home', 'purchases', 'materials', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
+      ['home', 'purchases', 'materials', 'site-logs', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -3268,7 +3273,103 @@
 
       saveState();
       renderAll();
-      showToast('تم تحميل أمثلة تجريبية (حديد، إسمنت، مبيعات وذمم) ✓', 'success');
+      showToast('تم تحميل أمثلة تجريبية (حديد، إسمنت،     /* ===== يوميات موقع المشروع — محفوظة محلياً ضمن بيانات كل مشروع ===== */
+    const SITE = (() => {
+      const root = () => document.getElementById('site-logs-root');
+      const logs = () => Array.isArray(state.siteLogs) ? state.siteLogs : (state.siteLogs = []);
+      const inp = 'w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100';
+      const stageName = id => (state.stages || []).find(x => String(x.id) === String(id))?.name || 'مرحلة غير محددة';
+      const esc = escapeHTML;
+      function render() {
+        const el = root(); if (!el) return;
+        const rows = logs().slice().sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+        const count = rows.length;
+        const workers = rows.reduce((n,x) => n + (Number(x.workers) || 0), 0);
+        el.innerHTML = `
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-amber-500"><div class="text-xs text-slate-400">عدد اليوميات المسجلة</div><div class="text-2xl font-black mt-1">${count}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-sky-500"><div class="text-xs text-slate-400">مجموع حضور العمال المسجل</div><div class="text-2xl font-black mt-1">${workers}</div></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between gap-2 mb-3"><h2 class="font-extrabold text-amber-300">📋 تسجيل يومية موقع</h2><span class="text-[11px] text-slate-400">مرتبطة بالمشروع الحالي</span></div>
+            <form onsubmit="SITE.save(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="text-xs font-bold">التاريخ<input id="sl-date" type="date" required value="${todayISO()}" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">المرحلة<select id="sl-stage" class="${inp} mt-1"><option value="">بدون تحديد مرحلة</option>${(state.stages || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+              <label class="text-xs font-bold">عدد العمال<input id="sl-workers" type="number" min="0" max="10000" step="1" value="0" class="${inp} mt-1"></label>
+              <label class="text-xs font-bold">المرفق المصوّر (اختياري)<input id="sl-photo" type="file" accept="image/*" class="${inp} mt-1 text-xs"></label>
+              <label class="sm:col-span-2 text-xs font-bold">الأعمال المنفذة<textarea id="sl-work" required maxlength="5000" rows="3" class="${inp} mt-1" placeholder="مثال: صب أعمدة الطابق الثاني وتجهيز الشدة..."></textarea></label>
+              <label class="sm:col-span-2 text-xs font-bold">ملاحظات / عوائق / احتياجات<textarea id="sl-notes" maxlength="3000" rows="2" class="${inp} mt-1" placeholder="أي ملاحظات أو مواد مطلوبة أو تأخير..."></textarea></label>
+              <div class="sm:col-span-2 flex flex-wrap items-center gap-2"><button id="sl-submit" type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">💾 حفظ اليومية</button><button type="button" onclick="SITE.reset()" class="px-4 py-2.5 rounded-xl bg-slate-700 text-slate-100 font-bold">تفريغ الحقول</button><span class="text-[11px] text-slate-400">الصورة تُضغط وتُحفظ على هذا الجهاز ضمن بيانات المشروع.</span></div>
+            </form>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3"><h2 class="font-extrabold text-amber-300">سجل يوميات الموقع</h2><span class="text-xs text-slate-400">${count} سجل</span></div>
+            ${rows.length ? '<div class="space-y-3">' + rows.map(x => `
+              <article class="rounded-xl border border-slate-700 bg-slate-900/50 p-3">
+                <div class="flex flex-wrap justify-between gap-2"><div class="font-extrabold text-amber-200">${esc(x.date)} · ${esc(stageName(x.stageId))}</div><div class="flex gap-2"><span class="text-xs text-slate-400">👷 ${Number(x.workers)||0} عامل</span><button onclick="SITE.remove('${esc(x.id)}')" class="text-xs text-rose-300 font-bold">حذف</button></div></div>
+                <div class="mt-2 text-sm whitespace-pre-wrap">${esc(x.work)}</div>
+                ${x.notes ? '<div class="mt-2 text-xs text-slate-300 whitespace-pre-wrap">ملاحظات: '+esc(x.notes)+'</div>' : ''}
+                ${x.photo ? '<img src="'+x.photo+'" alt="صورة مرفقة بيومية الموقع" loading="lazy" class="mt-3 rounded-xl max-h-72 w-auto border border-slate-700">' : ''}
+              </article>`).join('') + '</div>' : '<div class="text-center text-sm text-slate-400 py-8">لا توجد يوميات بعد. أضف أول تقرير للموقع من النموذج أعلاه.</div>'}
+          </div>`;
+      }
+      function reset() {
+        const d = document.getElementById('sl-date'); if (!d) return;
+        d.value = todayISO(); document.getElementById('sl-stage').value = '';
+        document.getElementById('sl-workers').value = '0'; document.getElementById('sl-photo').value = '';
+        document.getElementById('sl-work').value = ''; document.getElementById('sl-notes').value = '';
+      }
+      function compress(file) {
+        return new Promise((resolve,reject) => {
+          if (!file) return resolve('');
+          if (!file.type || !file.type.startsWith('image/')) return reject(new Error('الملف المحدد ليس صورة'));
+          if (file.size > 12 * 1024 * 1024) return reject(new Error('حجم الصورة الأصلي أكبر من 12 ميغابايت'));
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('تعذرت قراءة الصورة'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة'));
+            img.onload = () => {
+              const scale = Math.min(1, 1280 / Math.max(img.width,img.height));
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1,Math.round(img.width*scale)); canvas.height = Math.max(1,Math.round(img.height*scale));
+              const ctx = canvas.getContext('2d'); if (!ctx) return reject(new Error('تعذر تجهيز الصورة'));
+              ctx.drawImage(img,0,0,canvas.width,canvas.height);
+              let quality = .72, data = canvas.toDataURL('image/jpeg',quality);
+              while (data.length > 420000 && quality > .35) { quality -= .08; data = canvas.toDataURL('image/jpeg',quality); }
+              if (data.length > 480000) return reject(new Error('الصورة كبيرة بعد الضغط؛ اختر صورة أصغر'));
+              resolve(data);
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+      async function save(e) {
+        e.preventDefault();
+        const date = document.getElementById('sl-date').value;
+        const work = document.getElementById('sl-work').value.trim();
+        const workers = Number(document.getElementById('sl-workers').value);
+        if (!date || !work) return showToast('أدخل التاريخ والأعمال المنفذة', 'warn');
+        if (!Number.isInteger(workers) || workers < 0 || workers > 10000) return showToast('عدد العمال غير صحيح', 'warn');
+        const btn = document.getElementById('sl-submit'); btn.disabled = true; btn.textContent = 'جارٍ حفظ اليومية...';
+        try {
+          const photo = await compress(document.getElementById('sl-photo').files[0]);
+          logs().push({id:genId('site'),date,stageId:document.getElementById('sl-stage').value || '',workers,work,notes:document.getElementById('sl-notes').value.trim(),photo,createdAt:Date.now()});
+          saveState(); render(); showToast('تم حفظ يومية الموقع', 'success');
+        } catch (err) { showToast(err.message || 'تعذر حفظ اليومية', 'error'); }
+        finally { const b=document.getElementById('sl-submit'); if(b){b.disabled=false;b.textContent='💾 حفظ اليومية';} }
+      }
+      function remove(id) {
+        if (!logs().some(x => x.id === id)) return;
+        openConfirmModal('حذف يومية الموقع','سيتم حذف اليومية والصورة المرفقة منها نهائياً من بيانات هذا المشروع.',() => {
+          state.siteLogs = logs().filter(x => x.id !== id); saveState(); render(); showToast('تم حذف اليومية','success');
+        });
+      }
+      return {render,save,reset,remove};
+    })();
+
+مبيعات وذمم) ✓', 'success');
     }
 
     function resetAllData() {
@@ -3287,6 +3388,7 @@
     function renderCurrentView() {
       if (activeMainTab === 'purchases') renderPurchasesTable();
       if (activeMainTab === 'materials') MAT.render();
+      if (activeMainTab === 'site-logs') SITE.render();
       if (activeMainTab === 'units') {
         if (unitsPlanView === 'list') renderUnitsListTable();
         else renderBlueprintAndInspector();
