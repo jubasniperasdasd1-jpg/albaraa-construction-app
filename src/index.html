@@ -1905,18 +1905,37 @@
 
       if (editId) {
         const previous = state.purchases.find(p => p.id === editId);
-        const recordedPayments = (previous && Array.isArray(previous.payments) ? previous.payments : []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
-        if (paid + 0.001 < recordedPayments) {
-          showToast('لا يمكن جعل المدفوع أقل من مجموع الدفعات المسجلة. راجع سجل السداد أولاً.', 'error');
+        if (!previous) { showToast('الفاتورة المطلوب تعديلها غير موجودة.', 'error'); return; }
+        const previousPaid = Math.max(0, Number(previous.paid) || 0);
+        if (Math.abs(paid - previousPaid) > 0.001) {
+          showToast('لا تغيّر المدفوع من شاشة تعديل الفاتورة حتى لا يختل الصندوق. سجّل أي دفعة إضافية من زر «سداد» في سجل المورد.', 'error');
           return;
         }
-        entry.payments = previous && Array.isArray(previous.payments) ? previous.payments : [];
+        if (total + 0.001 < previousPaid) {
+          showToast('إجمالي الفاتورة لا يمكن أن يقل عن المبلغ المدفوع سابقاً.', 'error');
+          return;
+        }
+        entry.payments = Array.isArray(previous.payments) ? previous.payments : [];
         if (previous && !MAT.voidPurchaseReceipt(previous)) return;
         MAT.receivePurchase(entry);
         const idx = state.purchases.findIndex(p => p.id === editId);
         if (idx !== -1) state.purchases[idx] = entry;
         showToast('تم تعديل الفاتورة بنجاح ✓', 'success');
       } else {
+        entry.payments = [];
+        if (paid > 0) {
+          const payment = { id: genId('pay'), date, amount: paid, note: 'دفعة عند تسجيل الفاتورة' };
+          const cashTx = CASH.add({
+            date, type: 'out',
+            category: category === 'labor' ? 'أجور ورواتب' : 'دفعة فاتورة',
+            description: (category === 'labor' ? 'دفعة أجور: ' : 'دفعة فاتورة: ') + entry.itemName + (supplier ? ' — ' + supplier : ''),
+            amount: paid, note: 'دفعة أولى عند تسجيل الفاتورة',
+            source: 'purchase', sourceId: payment.id
+          });
+          if (!cashTx) { showToast('تعذّر ربط الدفعة بالصندوق؛ لم تُحفظ الفاتورة.', 'error'); return; }
+          payment.cashTransactionId = cashTx.id;
+          entry.payments.push(payment);
+        }
         MAT.receivePurchase(entry);
         state.purchases.unshift(entry);
         showToast(`تم تسجيل شراء ${entry.itemName} بمبلغ ${formatMoney(entry.total)} ✓`, 'success');
@@ -1955,6 +1974,10 @@
     function deletePurchase(id) {
       const p = state.purchases.find(x => x.id === id);
       if (!p) return;
+      if ((Number(p.paid) || 0) > 0 || (Array.isArray(p.payments) && p.payments.length)) {
+        showToast('لا يمكن حذف فاتورة لها دفعات مسجلة حتى لا تُحذف مرجعيات الصندوق. عدّل بياناتها أو اتركها في السجل.', 'error');
+        return;
+      }
       openConfirmModal(
         'حذف فاتورة المشتريات؟',
         `هل تريد حذف فاتورة «${p.itemName}» بتاريخ ${p.date} ومبلغ ${formatMoney(p.total)}؟`,
