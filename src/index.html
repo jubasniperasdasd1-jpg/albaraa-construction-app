@@ -447,6 +447,7 @@
                 <input type="number" id="p-paid" step="any" min="0" value="0" oninput="updatePurchaseRemainingHint()"
                   class="w-full rounded-xl bg-slate-900 border border-emerald-500/40 focus:border-emerald-400 focus:outline-none px-3 py-2 text-emerald-300 font-extrabold tabular-nums" />
                 <div id="p-rem-hint" class="text-[11px] mt-1 font-bold text-slate-400"></div>
+                <p class="text-[10px] text-slate-500 mt-1">المبلغ المدفوع الآن يُسجّل تلقائياً كصرف في الصندوق. الدفعات اللاحقة تُسجّل من كشف حساب المورد.</p>
               </div>
               <div class="col-span-2 flex items-center justify-between text-[11px] text-slate-400">
                 <span>اترك «المدفوع» مساوياً للإجمالي إذا دُفع نقداً بالكامل، أو أقل إذا بقي ذمة للمورد.</span>
@@ -3309,11 +3310,15 @@
       const area = document.getElementById('print-area');
       const soldUnits = state.units.filter(u => u.sale);
       // نفس منطق تكلفة المراحل في لوحة التحكم: تكلفة المواد تُحمّل عند صرفها فقط.
-      const stageCosts = {};
+      const stageCosts = {}, stageDirectCosts = {}, stageMaterialCosts = {};
       const linkedStockPurchases = state.purchases.filter(p => p.inventoryMoveId && p.inventoryItemId && Number(p.qty) > 0);
       const linkedPurchaseIds = new Set(linkedStockPurchases.map(p => p.id));
       state.purchases.forEach(p => {
-        if (p.stageId && !linkedPurchaseIds.has(p.id)) stageCosts[p.stageId] = (stageCosts[p.stageId] || 0) + (Number(p.total) || 0);
+        if (p.stageId && !linkedPurchaseIds.has(p.id)) {
+          const cost = Number(p.total) || 0;
+          stageDirectCosts[p.stageId] = (stageDirectCosts[p.stageId] || 0) + cost;
+          stageCosts[p.stageId] = (stageCosts[p.stageId] || 0) + cost;
+        }
       });
       const materialUnitCosts = {};
       linkedStockPurchases.forEach(p => {
@@ -3326,7 +3331,11 @@
       (Array.isArray(state.materialMoves) ? state.materialMoves : []).forEach(move => {
         if (!move || move.void || move.type !== 'out' || !move.stageId) return;
         const bucket = materialUnitCosts[String(move.itemId)];
-        if (bucket && bucket.unitCost > 0) stageCosts[move.stageId] = (stageCosts[move.stageId] || 0) + (Number(move.qty) || 0) * bucket.unitCost;
+        if (bucket && bucket.unitCost > 0) {
+          const cost = (Number(move.qty) || 0) * bucket.unitCost;
+          stageMaterialCosts[move.stageId] = (stageMaterialCosts[move.stageId] || 0) + cost;
+          stageCosts[move.stageId] = (stageCosts[move.stageId] || 0) + cost;
+        }
       });
       const budgetedStages = state.stages.filter(st => Math.max(0, Number(st.budget) || 0) > 0 || (stageCosts[st.id] || 0) > 0);
       const totalStageBudget = budgetedStages.reduce((sum, st) => sum + Math.max(0, Number(st.budget) || 0), 0);
@@ -3334,7 +3343,7 @@
       const stageBudgetRows = budgetedStages.map(st => {
         const budget = Math.max(0, Number(st.budget) || 0), cost = stageCosts[st.id] || 0;
         const delta = budget - cost;
-        return `<tr><td style="border:1px solid #cbd5e1;padding:7px;">${escapeHTML(st.name)}</td><td style="border:1px solid #cbd5e1;padding:7px;">${budget > 0 ? formatMoney(budget) : 'غير محددة'}</td><td style="border:1px solid #cbd5e1;padding:7px;">${formatMoney(cost)}</td><td style="border:1px solid #cbd5e1;padding:7px;font-weight:800;color:${budget > 0 && delta < 0 ? '#be123c' : '#047857'}">${budget > 0 ? (delta < 0 ? 'تجاوز ' + formatMoney(Math.abs(delta)) : 'متبقي ' + formatMoney(delta)) : '—'}</td></tr>`;
+        return `<tr><td style="border:1px solid #cbd5e1;padding:7px;">${escapeHTML(st.name)}</td><td style="border:1px solid #cbd5e1;padding:7px;">${budget > 0 ? formatMoney(budget) : 'غير محددة'}</td><td style="border:1px solid #cbd5e1;padding:7px;">${formatMoney(stageDirectCosts[st.id] || 0)}</td><td style="border:1px solid #cbd5e1;padding:7px;">${formatMoney(stageMaterialCosts[st.id] || 0)}</td><td style="border:1px solid #cbd5e1;padding:7px;font-weight:800;">${formatMoney(cost)}</td><td style="border:1px solid #cbd5e1;padding:7px;font-weight:800;color:${budget > 0 && delta < 0 ? '#be123c' : '#047857'}">${budget > 0 ? (delta < 0 ? 'تجاوز ' + formatMoney(Math.abs(delta)) : 'متبقي ' + formatMoney(delta)) : '—'}</td></tr>`;
       }).join('');
 
       area.innerHTML = `
@@ -3361,8 +3370,8 @@
             <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;">${totalStageCost > totalStageBudget && totalStageBudget > 0 ? 'تجاوز الميزانيات' : 'المتبقي من الميزانيات'}<strong style="display:block;font-size:14px;color:${totalStageBudget > 0 && totalStageCost > totalStageBudget ? '#be123c' : '#047857'};">${totalStageBudget > 0 ? formatMoney(Math.abs(totalStageBudget-totalStageCost)) : 'لا توجد ميزانيات محددة'}</strong></div>
           </div>
           <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:18px;">
-            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:7px;">المرحلة</th><th style="border:1px solid #cbd5e1;padding:7px;">الميزانية</th><th style="border:1px solid #cbd5e1;padding:7px;">التكلفة الفعلية</th><th style="border:1px solid #cbd5e1;padding:7px;">النتيجة</th></tr></thead>
-            <tbody>${stageBudgetRows || '<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:9px;text-align:center;">لا توجد ميزانيات أو تكاليف مراحل مسجلة</td></tr>'}</tbody>
+            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:7px;">المرحلة</th><th style="border:1px solid #cbd5e1;padding:7px;">الميزانية</th><th style="border:1px solid #cbd5e1;padding:7px;">مصاريف مباشرة</th><th style="border:1px solid #cbd5e1;padding:7px;">مواد مستهلكة</th><th style="border:1px solid #cbd5e1;padding:7px;">إجمالي التكلفة</th><th style="border:1px solid #cbd5e1;padding:7px;">النتيجة</th></tr></thead>
+            <tbody>${stageBudgetRows || '<tr><td colspan="6" style="border:1px solid #cbd5e1;padding:9px;text-align:center;">لا توجد ميزانيات أو تكاليف مراحل مسجلة</td></tr>'}</tbody>
           </table>
 
           <h3 style="font-size:14px; font-weight:800; margin-bottom:8px;">ملخص المبيعات والذمم (${soldUnits.length} عقد):</h3>
