@@ -2097,7 +2097,7 @@
       }).join('');
       const win=window.open('','_blank','width=900,height=700');
       if(!win){showToast('اسمح بفتح النافذة المنبثقة لطباعة الكشف.','warn');return;}
-      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب المورد</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px}th{background:#eee}.sum{display:flex;gap:25px;margin-top:18px;font-weight:bold}</style><h2>كشف حساب المورد: ${escapeHTML(supplier)}</h2><p>تاريخ الطباعة: ${todayISO()}</p><div class="sum"><span>إجمالي الفواتير: ${formatMoney(group.total)}</span><span>المدفوع: ${formatMoney(group.paid)}</span><span>المتبقي: ${formatMoney(group.remaining)}</span></div><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print();<\/script></html>`);
+      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب المورد</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px}th{background:#eee}.sum{display:flex;gap:25px;margin-top:18px;font-weight:bold}</style><h2>كشف حساب المورد: ${escapeHTML(supplier)}</h2><p>تاريخ الطباعة: ${todayISO()}</p><div class="sum"><span>إجمالي الفواتير: ${formatMoney(group.total)}</span><span>المدفوع: ${formatMoney(group.paid)}</span><span>المتبقي: ${formatMoney(group.remaining)}</span></div><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>${rows}</tbody></table><h2 style="margin-top:24px">الملخص اليومي</h2><table><thead><tr><th>التاريخ</th><th>عدد الحركات</th><th>المقبوضات</th><th>المصروفات</th><th>الصافي</th></tr></thead><tbody>${dailyBody||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><script>window.onload=()=>window.print();<\/script></html>`);
       win.document.close();
     }
 
@@ -3666,6 +3666,8 @@
         const openingTotals = totals(before), periodTotals = totals(periodAll);
         const opening = openingTotals.in-openingTotals.out;
         const closing = opening + periodTotals.in-periodTotals.out;
+        const dailyMap = {}; periodAll.forEach(x => { const d=x.date||'بدون تاريخ'; const a=dailyMap[d]||(dailyMap[d]={in:0,out:0,count:0}); a[x.type==='in'?'in':'out']+=Math.max(0,Number(x.amount)||0); a.count++; });
+        const dailyBody = Object.keys(dailyMap).sort().map(d => { const a=dailyMap[d]; return '<tr><td>'+escapeHTML(d)+'</td><td>'+a.count+'</td><td>'+formatMoney(a.in)+'</td><td>'+formatMoney(a.out)+'</td><td>'+formatMoney(a.in-a.out)+'</td></tr>'; }).join('');
         const body = selected.map(x => `<tr><td>${escapeHTML(x.date||'')}</td><td>${escapeHTML(x.description||x.category||'حركة نقدية')}<br><small>${escapeHTML(x.category||'')}${x.note?' · '+escapeHTML(x.note):''}</small></td><td>${x.type==='in'?'قبض':'صرف'}</td><td>${x.type==='in'?formatMoney(x.amount):'—'}</td><td>${x.type==='out'?formatMoney(x.amount):'—'}</td></tr>`).join('');
         const w=window.open('','_blank','width=1000,height=750');
         if(!w) return showToast('يرجى السماح بفتح نافذة التقرير للطباعة.','warn');
@@ -3702,7 +3704,7 @@
             <p class="text-[10px] text-slate-400 mb-3">استخدم «قبض» لتسجيل الرصيد الافتتاحي أيضاً. دفعات الموردين والمشترين تُضاف تلقائياً.</p>
             <form onsubmit="CASH.addManual(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
               <select id="cash-type" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100"><option value="in">قبض نقدي</option><option value="out">صرف نقدي</option></select>
-              <select id="cash-category" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100"><option>رصيد افتتاحي</option><option>إيداع</option><option>سحب</option><option>نقل نقدي</option><option>مصروفات تشغيلية</option><option>أخرى</option></select>
+              <select id="cash-category" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100"><option>رصيد افتتاحي</option><option>إيداع</option><option>سحب</option><option>نقل نقدي</option><option>أجور ورواتب</option><option>مصروفات تشغيلية</option><option>نقل ومواصلات</option><option>صيانة</option><option>مصروف موقع</option><option>أخرى</option></select>
               <input id="cash-date" type="date" required class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" value="${todayISO()}" />
               <input id="cash-amount" type="number" min="0.01" step="0.01" required placeholder="المبلغ" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" />
               <input id="cash-description" required placeholder="بيان الحركة" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" />
