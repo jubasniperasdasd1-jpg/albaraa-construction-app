@@ -1411,12 +1411,16 @@
       ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
-        if (t === tab) {
-          sec.classList.remove('hidden');
+        // Keep navigation resilient if a section is conditionally unavailable.
+        if (!sec || !btn) return;
+        const isActive = t === tab;
+        sec.classList.toggle('hidden', !isActive);
+        if (isActive) {
           btn.className = 'nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow';
+          btn.setAttribute('aria-current', 'page');
         } else {
-          sec.classList.add('hidden');
           btn.className = 'nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700';
+          btn.removeAttribute('aria-current');
         }
       });
       renderCurrentView();
