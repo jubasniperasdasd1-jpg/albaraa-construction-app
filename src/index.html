@@ -311,6 +311,10 @@
         </div>
       </div>
 
+      <button id="btn-main-menu" type="button" onclick="toggleMainMenu()" aria-expanded="false" aria-controls="main-navigation" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 font-bold text-sm shadow-md flex items-center gap-2" title="القائمة الرئيسية">
+        <span aria-hidden="true">☰</span><span class="hidden sm:inline">القائمة</span>
+      </button>
+
       <!-- أزرار سريعة للإدخال والطباعة -->
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="openQuickPurchaseTab()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm transition shadow-lg shadow-amber-500/20 flex items-center gap-1.5">
@@ -330,7 +334,7 @@
     </div>
 
     <!-- شريط التنقل الرئيسي بين الأقسام -->
-    <nav class="max-w-[1440px] mx-auto px-3 sm:px-5 pb-2.5">
+    <nav id="main-navigation" class="hidden max-w-[1440px] mx-auto px-3 sm:px-5 pb-2.5">
       <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
         <button onclick="switchMainTab('home')" id="nav-home" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>🏠</span><span>الرئيسية</span></button>
         <button onclick="switchMainTab('purchases')" id="nav-purchases"
@@ -1467,6 +1471,16 @@
        3. التنقل بين الأقسام وتحديث الشريط المالي KPIs
        ========================================================================= */
 
+    function toggleMainMenu(force) {
+      const menu = document.getElementById('main-navigation');
+      const button = document.getElementById('btn-main-menu');
+      if (!menu || !button) return false;
+      const shouldOpen = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !shouldOpen);
+      button.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      return shouldOpen;
+    }
+
     function switchMainTab(tab) {
       const tabs = ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'];
       if (!tabs.includes(tab)) {
@@ -1486,6 +1500,7 @@
       const backHome = document.getElementById('btn-back-home');
       if (header) header.classList.toggle('hidden', tab !== 'home');
       if (backHome) backHome.classList.toggle('hidden', tab === 'home');
+      toggleMainMenu(false);
 
       // Toggle every section independently; a missing nav button must never block a screen.
       tabs.forEach(t => {
