@@ -3759,7 +3759,7 @@
           </section>`;
         el.innerHTML = `
           ${financialReportHtml}
-          <div "grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="glass-panel rounded-2xl p-4 border border-emerald-500/25"><div class="text-xs text-slate-400">إجمالي المقبوضات — كل السجل</div><div class="text-xl font-black text-emerald-300 mt-1">${formatMoney(t.in)}</div></div>
             <div class="glass-panel rounded-2xl p-4 border border-rose-500/25"><div class="text-xs text-slate-400">إجمالي المصروفات — كل السجل</div><div class="text-xl font-black text-rose-300 mt-1">${formatMoney(t.out)}</div></div>
             <div class="glass-panel rounded-2xl p-4 border border-amber-500/30"><div class="text-xs text-slate-400">الرصيد الحالي للصندوق</div><div class="text-xl font-black ${balance >= 0 ? 'text-amber-300' : 'text-rose-300'} mt-1">${formatMoney(balance)}</div></div>
