@@ -1556,9 +1556,16 @@
         const overBudget = budget > 0 && cost > budget;
         const budgetPct = budget > 0 ? Math.round((cost / budget) * 100) : 0;
         const remaining = budget - cost;
+        const plannedStart = st.startDate || '';
+        const plannedEnd = st.endDate || '';
+        const today = new Date(); today.setHours(0,0,0,0);
+        const endDate = plannedEnd ? new Date(plannedEnd + 'T00:00:00') : null;
+        const delayDays = endDate && !Number.isNaN(endDate.getTime()) && st.status !== 'done'
+          ? Math.max(0, Math.floor((today - endDate) / 86400000)) : 0;
+        const scheduleLabel = delayDays > 0 ? `متأخرة ${delayDays} يوم` : (plannedEnd && st.status === 'done' ? 'مكتملة' : 'ضمن الخطة');
 
         return `
-          <div class="bg-slate-900/90 border ${overBudget ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl p-3 space-y-2">
+          <div class="bg-slate-900/90 border ${delayDays > 0 ? 'border-rose-500/50' : overBudget ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${
@@ -1569,6 +1576,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 ${cost > 0 ? `<span class="text-[11px] font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded-lg">التكلفة: ${formatMoney(cost)}</span>` : ''}
                 ${budget > 0 ? `<span class="text-[11px] font-bold ${overBudget ? 'text-rose-300 bg-rose-500/10 border-rose-500/30' : 'text-sky-300 bg-sky-500/10 border-sky-500/25'} border px-2 py-0.5 rounded-lg">${overBudget ? 'تجاوز الميزانية' : 'المتبقي'}: ${formatMoney(Math.abs(remaining))} · ${budgetPct}%</span>` : ''}
+                ${plannedEnd ? `<span class="text-[11px] font-bold ${delayDays > 0 ? 'text-rose-300 bg-rose-500/10' : 'text-emerald-300 bg-emerald-500/10'} px-2 py-0.5 rounded-lg">${scheduleLabel}</span>` : ''}
                 <select onchange="updateStageStatus(${st.id}, this.value)"
                   class="text-[11px] font-bold rounded-lg px-2 py-1 border focus:outline-none ${badgeStyle} bg-slate-950">
                   <option value="pending" ${st.status === 'pending' ? 'selected' : ''}>لم يبدأ</option>
@@ -1582,6 +1590,14 @@
               <label class="text-[10px] text-slate-400 font-bold">ميزانية المرحلة
                 <input type="number" min="0" step="any" value="${budget || ''}" placeholder="أدخل الميزانية (اختياري)"
                   onchange="updateStageBudget(${st.id}, this.value)"
+                  class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-slate-100" />
+              </label>
+              <label class="text-[10px] text-slate-400 font-bold">تاريخ بداية المرحلة
+                <input type="date" value="${plannedStart}" onchange="updateStageDates(${st.id}, 'startDate', this.value)"
+                  class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-slate-100" />
+              </label>
+              <label class="text-[10px] text-slate-400 font-bold">تاريخ نهاية المرحلة
+                <input type="date" value="${plannedEnd}" min="${plannedStart}" onchange="updateStageDates(${st.id}, 'endDate', this.value)"
                   class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-slate-100" />
               </label>
               <div class="text-[10px] text-slate-400 font-bold self-end pb-1">
@@ -1705,6 +1721,22 @@
       if (st.progress === 100) st.status = 'done';
       else if (st.progress === 0) st.status = 'pending';
       else st.status = 'in_progress';
+      saveState();
+      renderDashboard();
+    }
+
+    function updateStageDates(stageId, field, value) {
+      const st = state.stages.find(s => String(s.id) === String(stageId));
+      if (!st || !['startDate', 'endDate'].includes(field)) return;
+      const next = String(value || '').trim();
+      const start = field === 'startDate' ? next : (st.startDate || '');
+      const end = field === 'endDate' ? next : (st.endDate || '');
+      if (start && end && end < start) {
+        alert('تاريخ نهاية المرحلة يجب أن يكون بعد تاريخ بدايتها أو مساوياً له.');
+        renderDashboard();
+        return;
+      }
+      if (next) st[field] = next; else delete st[field];
       saveState();
       renderDashboard();
     }
