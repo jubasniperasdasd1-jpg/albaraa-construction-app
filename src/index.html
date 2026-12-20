@@ -3602,7 +3602,7 @@
       return {render,save,reset,remove,printReport,clearFilters};
     })();
 
-    /* ===== الصندوق المالي: سجل موحد للحركات اليدوية ودفعات الموردين والمشترين ===== */
+    /* ===== الصندوق المالي: سجل موحد مع كشف فترة وطباعة ===== */
     const CASH = (() => {
       const rows = () => Array.isArray(state.cashTransactions) ? state.cashTransactions : [];
       const add = (data) => {
@@ -3615,12 +3615,19 @@
         state.cashTransactions.push(tx);
         return tx;
       };
-      const totals = () => rows().reduce((a,x) => {
+      const totals = (items) => items.reduce((a,x) => {
         const amount = Math.max(0, Number(x.amount) || 0);
         if (x.type === 'in') a.in += amount;
         if (x.type === 'out') a.out += amount;
         return a;
       }, {in:0,out:0});
+      function filteredRows() {
+        const from = document.getElementById('cash-filter-from')?.value || '';
+        const to = document.getElementById('cash-filter-to')?.value || '';
+        const type = document.getElementById('cash-filter-type')?.value || 'all';
+        return rows().filter(x => (!from || (x.date || '') >= from) && (!to || (x.date || '') <= to) && (type === 'all' || x.type === type))
+          .sort((a,b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
+      }
       function addManual(e) {
         e.preventDefault();
         const amount = Number(document.getElementById('cash-amount').value) || 0;
@@ -3643,11 +3650,32 @@
           saveState(); render(); showToast('تم حذف الحركة.', 'success');
         });
       }
+      function clearFilters() {
+        ['cash-filter-from','cash-filter-to'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+        const type=document.getElementById('cash-filter-type'); if(type) type.value='all';
+        render();
+      }
+      function printStatement() {
+        const from = document.getElementById('cash-filter-from')?.value || '';
+        const to = document.getElementById('cash-filter-to')?.value || '';
+        const type = document.getElementById('cash-filter-type')?.value || 'all';
+        const all = rows().slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+        const before = all.filter(x => from && (x.date||'') < from);
+        const selected = all.filter(x => (!from || (x.date||'') >= from) && (!to || (x.date||'') <= to) && (type==='all'||x.type===type));
+        const openingTotals = totals(before), periodTotals = totals(selected);
+        const opening = openingTotals.in-openingTotals.out;
+        const closing = opening + periodTotals.in-periodTotals.out;
+        const body = selected.map(x => `<tr><td>${escapeHTML(x.date||'')}</td><td>${escapeHTML(x.description||x.category||'حركة نقدية')}<br><small>${escapeHTML(x.category||'')}${x.note?' · '+escapeHTML(x.note):''}</small></td><td>${x.type==='in'?'قبض':'صرف'}</td><td>${x.type==='in'?formatMoney(x.amount):'—'}</td><td>${x.type==='out'?formatMoney(x.amount):'—'}</td></tr>`).join('');
+        const w=window.open('','_blank','width=1000,height=750');
+        if(!w) return showToast('يرجى السماح بفتح نافذة التقرير للطباعة.','warn');
+        w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حركة الصندوق</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:25px;line-height:1.6}h1{margin-bottom:4px;color:#172b46}.meta{color:#64748b;border-bottom:2px solid #d5a34d;padding-bottom:12px}.summary{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px;min-width:145px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right;font-size:12px}th{background:#f1f5f9}@media print{body{margin:12mm}}</style><body><h1>كشف حركة الصندوق</h1><div class="meta">${escapeHTML(state.settings.officeName||'مكتب البراء للمقاولات')} — ${escapeHTML(state.settings.projectName||'المشروع')}<br>الفترة: ${escapeHTML(from||'من بداية السجل')} إلى ${escapeHTML(to||'حتى آخر حركة')} — النوع: ${type==='all'?'جميع الحركات':type==='in'?'القبض':'الصرف'}<br>تاريخ التقرير: ${todayISO()}</div><div class="summary"><div class="box">الرصيد قبل الفترة<strong><br>${formatMoney(opening)}</strong></div><div class="box">مقبوضات الفترة<strong><br>${formatMoney(periodTotals.in)}</strong></div><div class="box">مصروفات الفترة<strong><br>${formatMoney(periodTotals.out)}</strong></div><div class="box">الرصيد بعد الفترة<strong><br>${formatMoney(closing)}</strong></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>النوع</th><th>قبض</th><th>صرف</th></tr></thead><tbody>${body||'<tr><td colspan="5" style="text-align:center">لا توجد حركات ضمن الفترة المحددة</td></tr>'}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
+        w.document.close();
+      }
       function render() {
         const el = document.getElementById('cashbox-root'); if (!el) return;
         const all = [...rows()].sort((a,b) => (b.date || '').localeCompare(a.date || ''));
-        const t = totals(), balance = t.in - t.out;
-        const body = all.length ? all.map(x => {
+        const filtered = filteredRows(), t = totals(all), ft = totals(filtered), balance = t.in-t.out;
+        const body = filtered.length ? filtered.map(x => {
           const linked = x.source !== 'manual';
           const sign = x.type === 'in' ? '+' : '-';
           const color = x.type === 'in' ? 'text-emerald-300' : 'text-rose-300';
@@ -3658,11 +3686,11 @@
             <td class="p-2.5 font-black ${color} whitespace-nowrap">${sign} ${formatMoney(x.amount)}</td>
             <td class="p-2.5 text-center">${linked ? '<span class="text-[10px] text-sky-300">مرتبطة</span>' : `<button onclick="CASH.remove('${escapeHTML(x.id)}')" class="text-rose-300 font-bold">حذف</button>`}</td>
           </tr>`;
-        }).join('') : '<tr><td colspan="5" class="p-8 text-center text-slate-400">لا توجد حركات نقدية بعد. سجّل رصيداً افتتاحياً أو أول حركة قبض وصرف.</td></tr>';
+        }).join('') : '<tr><td colspan="5" class="p-8 text-center text-slate-400">لا توجد حركات مطابقة للفترة المحددة.</td></tr>';
         el.innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="glass-panel rounded-2xl p-4 border border-emerald-500/25"><div class="text-xs text-slate-400">إجمالي المقبوضات</div><div class="text-xl font-black text-emerald-300 mt-1">${formatMoney(t.in)}</div></div>
-            <div class="glass-panel rounded-2xl p-4 border border-rose-500/25"><div class="text-xs text-slate-400">إجمالي المصروفات</div><div class="text-xl font-black text-rose-300 mt-1">${formatMoney(t.out)}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border border-emerald-500/25"><div class="text-xs text-slate-400">إجمالي المقبوضات — كل السجل</div><div class="text-xl font-black text-emerald-300 mt-1">${formatMoney(t.in)}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border border-rose-500/25"><div class="text-xs text-slate-400">إجمالي المصروفات — كل السجل</div><div class="text-xl font-black text-rose-300 mt-1">${formatMoney(t.out)}</div></div>
             <div class="glass-panel rounded-2xl p-4 border border-amber-500/30"><div class="text-xs text-slate-400">الرصيد الحالي للصندوق</div><div class="text-xl font-black ${balance >= 0 ? 'text-amber-300' : 'text-rose-300'} mt-1">${formatMoney(balance)}</div></div>
           </div>
           <div class="glass-panel rounded-2xl p-4 border border-amber-500/25">
@@ -3679,11 +3707,18 @@
             </form>
           </div>
           <div class="glass-panel rounded-2xl p-4">
-            <div class="flex items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-100">📒 سجل حركة الصندوق</h3><span class="text-[10px] text-slate-400">${all.length} حركة</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-100">📒 كشف حركة الصندوق</h3><span class="text-[10px] text-slate-400">${filtered.length} حركة معروضة</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-3 text-xs">
+              <input id="cash-filter-from" type="date" aria-label="من تاريخ" onchange="CASH.render()" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" />
+              <input id="cash-filter-to" type="date" aria-label="إلى تاريخ" onchange="CASH.render()" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" />
+              <select id="cash-filter-type" onchange="CASH.render()" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100"><option value="all">قبض وصرف</option><option value="in">القبض فقط</option><option value="out">الصرف فقط</option></select>
+              <div class="flex gap-2"><button onclick="CASH.clearFilters()" class="flex-1 rounded-xl bg-slate-800 text-slate-200 font-bold px-2 py-2">مسح الفلاتر</button><button onclick="CASH.printStatement()" class="flex-1 rounded-xl bg-amber-500 text-slate-950 font-black px-2 py-2">🖨️ طباعة</button></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3 text-center text-xs"><div class="rounded-lg bg-slate-900 p-2">قبض الفترة<strong class="block text-emerald-300 mt-1">${formatMoney(ft.in)}</strong></div><div class="rounded-lg bg-slate-900 p-2">صرف الفترة<strong class="block text-rose-300 mt-1">${formatMoney(ft.out)}</strong></div></div>
             <div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2.5">التاريخ</th><th class="p-2.5">البيان</th><th class="p-2.5">النوع</th><th class="p-2.5">المبلغ</th><th class="p-2.5">إجراء</th></tr></thead><tbody>${body}</tbody></table></div>
           </div>`;
       }
-      return {add,render,addManual,remove};
+      return {add,render,addManual,remove,clearFilters,printStatement};
     })();
 
     function renderCurrentView() {
