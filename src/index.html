@@ -279,6 +279,7 @@
           <span id="badge-purchases-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-amber-300">0</span>
         </button>
         <button onclick="switchMainTab('site-logs')" id="nav-site-logs" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📋</span><span>يوميات الموقع</span></button>
+        <button onclick="switchMainTab('alerts')" id="nav-alerts" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>🔔</span><span>التنبيهات</span><span id="badge-alerts-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-rose-300">0</span></button>
         <button onclick="switchMainTab('materials')" id="nav-materials" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📦</span><span>المواد والمستودعات</span></button>
         <button onclick="switchMainTab('units')" id="nav-units"
           class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700">
@@ -718,6 +719,7 @@
     <section id="tab-projects" class="hidden"><div id="pr-root"></div></section>
 
     <section id="tab-site-logs" class="hidden space-y-4"><div id="site-logs-root"></div></section>
+    <section id="tab-alerts" class="hidden space-y-4"><div id="alerts-root"></div></section>
 
     <section id="tab-settings" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1388,7 +1390,7 @@
       if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false; /* هذه التبويبات خاصة بمحضر واحد */
       activeMainTab = tab;
       document.getElementById('kpi-strip').classList.toggle('hidden', tab !== 'dashboard');
-      ['home', 'purchases', 'materials', 'site-logs', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
+      ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -1480,6 +1482,8 @@
 
       document.getElementById('badge-purchases-count').textContent = state.purchases.length;
       document.getElementById('badge-sales-count').textContent = state.units.filter(u => u.sale).length;
+      const alertBadge = document.getElementById('badge-alerts-count');
+      if (alertBadge) alertBadge.textContent = ALERTS.collect().length;
     }
 
     /* =========================================================================
@@ -3461,6 +3465,7 @@
       if (activeMainTab === 'purchases') renderPurchasesTable();
       if (activeMainTab === 'materials') MAT.render();
       if (activeMainTab === 'site-logs') SITE.render();
+      if (activeMainTab === 'alerts') ALERTS.render();
       if (activeMainTab === 'units') {
         if (unitsPlanView === 'list') renderUnitsListTable();
         else renderBlueprintAndInspector();
@@ -3473,6 +3478,86 @@
       if (activeMainTab === 'projects') PR.render();
     }
 
+
+
+    /* ===== مركز التنبيهات: حساب مباشر من بيانات المشروع دون إنشاء سجلات مكررة ===== */
+    const ALERTS = (() => {
+      const root = () => document.getElementById('alerts-root');
+      const collect = () => {
+        const list = [], now = new Date(); now.setHours(0,0,0,0);
+        const dayMs = 86400000;
+        const add = (level, title, detail, tab, icon) => list.push({level,title,detail,tab,icon});
+        const linked = (state.purchases || []).filter(p => p.inventoryMoveId && p.inventoryItemId && Number(p.qty) > 0);
+        const linkedIds = new Set(linked.map(p => p.id));
+        const unitCosts = {};
+        linked.forEach(p => {
+          const k = String(p.inventoryItemId);
+          if (!unitCosts[k]) unitCosts[k] = {qty:0,cost:0};
+          unitCosts[k].qty += Number(p.qty) || 0;
+          unitCosts[k].cost += Number(p.total) || 0;
+        });
+        Object.values(unitCosts).forEach(x => x.unit = x.qty > 0 ? x.cost / x.qty : 0);
+        const costs = {};
+        (state.purchases || []).forEach(p => {
+          if (p.stageId && !linkedIds.has(p.id)) costs[p.stageId] = (costs[p.stageId] || 0) + (Number(p.total) || 0);
+        });
+        (state.materialMoves || []).forEach(m => {
+          if (!m || m.void || m.type !== 'out' || !m.stageId) return;
+          const u = unitCosts[String(m.itemId)];
+          if (u && u.unit > 0) costs[m.stageId] = (costs[m.stageId] || 0) + (Number(m.qty) || 0) * u.unit;
+        });
+        (state.stages || []).forEach(st => {
+          const end = st.endDate ? new Date(st.endDate + 'T00:00:00') : null;
+          if (!end || Number.isNaN(end.getTime()) || st.status === 'done') return;
+          const days = Math.ceil((end - now) / dayMs);
+          if (days < 0) add('danger','مرحلة متأخرة',`${st.name}: تجاوزت موعد النهاية بـ ${Math.abs(days)} يوم.`,'dashboard','⏰');
+          else if (days <= 7) add('warning','موعد مرحلة قريب',`${st.name}: متبقي ${days} يوم على موعد النهاية.`,'dashboard','📅');
+        });
+        (state.stages || []).forEach(st => {
+          const budget = Math.max(0, Number(st.budget) || 0), cost = Number(costs[st.id]) || 0;
+          if (budget > 0 && cost > budget) add('danger','تجاوز ميزانية مرحلة',`${st.name}: تجاوزت الميزانية بمقدار ${formatMoney(cost-budget)}.`,'dashboard','💸');
+        });
+        const balances = {};
+        (state.materialMoves || []).forEach(m => {
+          if (!m || m.void) return;
+          const key = String(m.itemId) + '|' + String(m.to || m.from || 'main');
+          if (m.type === 'in') balances[String(m.itemId)+'|'+String(m.to || 'main')] = (balances[String(m.itemId)+'|'+String(m.to || 'main')] || 0) + (Number(m.qty) || 0);
+          if (m.type === 'out') balances[String(m.itemId)+'|'+String(m.from || 'main')] = (balances[String(m.itemId)+'|'+String(m.from || 'main')] || 0) - (Number(m.qty) || 0);
+          if (m.type === 'transfer') {
+            const a=String(m.itemId)+'|'+String(m.from || 'main'), b=String(m.itemId)+'|'+String(m.to || 'main');
+            balances[a]=(balances[a] || 0)-(Number(m.qty)||0); balances[b]=(balances[b] || 0)+(Number(m.qty)||0);
+          }
+        });
+        (state.materialItems || []).forEach(item => {
+          const min = Math.max(0, Number(item.minQty) || 0);
+          if (!(min > 0)) return;
+          const total = Object.keys(balances).filter(k => k.startsWith(String(item.id)+'|')).reduce((n,k)=>n+balances[k],0);
+          if (total <= min) add('warning','مخزون منخفض',`${item.name}: الرصيد ${total} ${item.unit || ''}، والحد الأدنى ${min}.`,'materials','📦');
+        });
+        const financials = computeFinancials();
+        if (Number(financials.supplierDebt) > 0) add('warning','مستحقات موردين',`يوجد رصيد مستحق للموردين بقيمة ${formatMoney(financials.supplierDebt)}.`,'purchases','🧾');
+        const receivables = (state.units || []).reduce((sum,u)=>sum+(u.sale ? Math.max(0,(Number(u.sale.price)||0)-getUnitPaid(u)) : 0),0);
+        if (receivables > 0) add('info','ذمم مشترين',`يوجد مبالغ متبقية على المشترين بقيمة ${formatMoney(receivables)}.`,'sales','👥');
+        return list;
+      };
+      function render() {
+        const el = root(); if (!el) return;
+        const items = collect();
+        const count = items.filter(x => x.level === 'danger').length;
+        el.innerHTML = `
+          <div class="glass-panel rounded-2xl p-4 border-r-4 border-r-amber-500">
+            <div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black text-amber-300">🔔 مركز التنبيهات</h2><p class="text-xs text-slate-400 mt-1">تنبيهات مباشرة من بيانات المشروع الحالي</p></div><div class="text-left"><div class="text-2xl font-black">${items.length}</div><div class="text-[10px] text-slate-400">تنبيه نشط</div></div></div>
+            <div class="flex flex-wrap gap-2 mt-3 text-[11px]"><span class="rounded-lg px-2 py-1 bg-rose-500/10 text-rose-300">${count} عاجل</span><span class="rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${items.filter(x=>x.level==='warning').length} يحتاج متابعة</span><span class="rounded-lg px-2 py-1 bg-sky-500/10 text-sky-300">${items.filter(x=>x.level==='info').length} معلومات</span></div>
+          </div>
+          ${items.length ? items.map((x,i)=>`
+            <div class="glass-panel rounded-xl p-3 flex items-start gap-3 border ${x.level==='danger'?'border-rose-500/40':x.level==='warning'?'border-amber-500/30':'border-slate-700'}">
+              <div class="text-xl">${x.icon}</div><div class="min-w-0 flex-1"><div class="font-extrabold text-sm ${x.level==='danger'?'text-rose-300':x.level==='warning'?'text-amber-300':'text-sky-300'}">${escapeHTML(x.title)}</div><p class="text-xs text-slate-300 mt-1">${escapeHTML(x.detail)}</p></div>
+              <button onclick="switchMainTab('${x.tab}')" class="shrink-0 text-[11px] font-bold text-amber-300 hover:underline">عرض</button>
+            </div>`).join('') : '<div class="glass-panel rounded-2xl p-8 text-center"><div class="text-3xl mb-2">✅</div><div class="font-extrabold text-emerald-300">لا توجد تنبيهات حالياً</div><p class="text-xs text-slate-400 mt-1">وضع المشروع جيد وفق البيانات المسجلة.</p></div>'}
+          <div class="text-[10px] text-slate-500 text-center py-2">تتحدث التنبيهات عند فتح المركز أو تحديث بيانات المشروع. لا تُرسل إشعارات خارج التطبيق.</div>`;
+      }
+      return {collect,render};
+    })();
 
     /* ===== إدارة المواد والمستودعات — حركات مخزون محفوظة ضمن المشروع ===== */
     const MAT = (() => {
