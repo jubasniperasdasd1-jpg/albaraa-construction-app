@@ -524,6 +524,8 @@
             </select>
           </div>
 
+          <div id="supplier-ledger-root" class="mb-3"></div>
+
           <!-- ملخص الفلتر الحالي -->
           <div id="purchases-filter-summary" class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 mb-3">
             <!-- ديناميكي -->
@@ -1035,6 +1037,10 @@
           <label class="block text-xs font-bold text-emerald-300 mb-1">المبلغ المسدد الآن للمورد *</label>
           <input type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" id="sup-pay-amount" required
             class="w-full rounded-xl bg-slate-950 border border-emerald-500/50 px-3 py-2.5 text-emerald-300 font-extrabold" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-xs font-bold text-slate-300 mb-1">تاريخ الدفعة</label><input type="date" id="sup-pay-date" required class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-slate-100" /></div>
+          <div><label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة (اختياري)</label><input type="text" id="sup-pay-note" placeholder="نقداً / تحويل..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-slate-100" /></div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-pay-supplier')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold">إلغاء</button>
@@ -1895,6 +1901,12 @@
 
       if (editId) {
         const previous = state.purchases.find(p => p.id === editId);
+        const recordedPayments = (previous && Array.isArray(previous.payments) ? previous.payments : []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+        if (paid + 0.001 < recordedPayments) {
+          showToast('لا يمكن جعل المدفوع أقل من مجموع الدفعات المسجلة. راجع سجل السداد أولاً.', 'error');
+          return;
+        }
+        entry.payments = previous && Array.isArray(previous.payments) ? previous.payments : [];
         if (previous && !MAT.voidPurchaseReceipt(previous)) return;
         MAT.receivePurchase(entry);
         const idx = state.purchases.findIndex(p => p.id === editId);
@@ -1963,6 +1975,8 @@
         <div class="text-slate-400 mt-1">الإجمالي: <strong class="text-slate-200">${formatMoney(p.total)}</strong> · المدفوع: <strong class="text-emerald-400">${formatMoney(p.paid)}</strong> · المتبقي: <strong class="text-rose-400">${formatMoney(rem)}</strong></div>
       `;
       document.getElementById('sup-pay-amount').value = mnyFmt(rem);
+      document.getElementById('sup-pay-date').value = todayISO();
+      document.getElementById('sup-pay-note').value = '';
       openModal('modal-pay-supplier');
     }
 
@@ -1972,12 +1986,104 @@
       const amt = parseFloat(mnyUnf(document.getElementById('sup-pay-amount').value)) || 0;
       const p = state.purchases.find(x => x.id === id);
       if (!p || amt <= 0) return;
+      const remaining = Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0));
+      if (amt > remaining + 0.001) { showToast('المبلغ أكبر من المتبقي على الفاتورة.', 'error'); return; }
       p.paid = Math.min(Number(p.total) || 0, (Number(p.paid) || 0) + amt);
+      if (!Array.isArray(p.payments)) p.payments = [];
+      p.payments.push({
+        id: genId('pay'),
+        date: document.getElementById('sup-pay-date').value || todayISO(),
+        amount: amt,
+        note: document.getElementById('sup-pay-note').value.trim()
+      });
       saveState();
       closeModal('modal-pay-supplier');
       renderKPIsAndHeader();
       renderPurchasesTable();
       showToast(`تم تسجيل سداد ${formatMoney(amt)} للمورد ✓`, 'success');
+    }
+
+
+    function getSupplierLedgerRows() {
+      const groups = new Map();
+      (state.purchases || []).forEach(p => {
+        const supplier = (p.supplier || '').trim() || 'بدون تحديد المورد';
+        if (!groups.has(supplier)) groups.set(supplier, {supplier, invoices:[], total:0, paid:0, remaining:0});
+        const g = groups.get(supplier);
+        const total = Math.max(0, Number(p.total) || 0), paid = Math.min(total, Math.max(0, Number(p.paid) || 0));
+        g.invoices.push(p); g.total += total; g.paid += paid; g.remaining += Math.max(0,total-paid);
+      });
+      return [...groups.values()].sort((a,b)=>b.remaining-a.remaining || a.supplier.localeCompare(b.supplier,'ar'));
+    }
+
+    function renderSupplierLedger() {
+      const el = document.getElementById('supplier-ledger-root'); if (!el) return;
+      const rows = getSupplierLedgerRows();
+      const total = rows.reduce((n,x)=>n+x.total,0), paid = rows.reduce((n,x)=>n+x.paid,0), remaining = rows.reduce((n,x)=>n+x.remaining,0);
+      el.innerHTML = `
+        <div class="rounded-xl border border-amber-500/25 bg-slate-950/60 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div><h3 class="font-black text-amber-300 text-sm">📒 كشف حساب الموردين</h3><p class="text-[10px] text-slate-400 mt-0.5">تجميع تلقائي للفواتير والدفعات المسجلة لكل مورد</p></div>
+            <span class="text-[10px] text-slate-400">${rows.length} مورد</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">إجمالي الفواتير</div><div class="text-xs font-black text-amber-300">${formatMoney(total)}</div></div>
+            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المدفوع</div><div class="text-xs font-black text-emerald-300">${formatMoney(paid)}</div></div>
+            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المتبقي</div><div class="text-xs font-black text-rose-300">${formatMoney(remaining)}</div></div>
+          </div>
+          ${rows.length ? `<div class="space-y-1.5">${rows.map((g,i)=>`
+            <button onclick="openSupplierAccount(${JSON.stringify(g.supplier).replace(/</g,'\\u003c')})" class="w-full text-right rounded-lg border border-slate-800 bg-slate-900/70 hover:border-amber-500/40 px-3 py-2 flex items-center justify-between gap-2">
+              <span class="min-w-0"><span class="block text-xs font-bold text-slate-100 truncate">${escapeHTML(g.supplier)}</span><span class="text-[10px] text-slate-500">${g.invoices.length} فاتورة · مدفوع ${formatMoney(g.paid)}</span></span>
+              <span class="shrink-0 text-xs font-black ${g.remaining>0?'text-rose-300':'text-emerald-300'}">${formatMoney(g.remaining)} ${g.remaining>0?'متبقي':'مسدد'}</span>
+            </button>`).join('')}</div>` : '<div class="text-center text-xs text-slate-500 py-3">لا توجد فواتير مسجلة بعد.</div>'}
+        </div>`;
+    }
+
+    function openSupplierAccount(supplier) {
+      const group = getSupplierLedgerRows().find(g=>g.supplier===supplier); if (!group) return;
+      const invoices = [...group.invoices].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      const body = invoices.map(p=>{
+        const total = Number(p.total)||0, paid = Number(p.paid)||0, rem = Math.max(0,total-paid);
+        const payments = Array.isArray(p.payments)?p.payments:[];
+        const paymentSum = payments.reduce((n,x)=>n+(Number(x.amount)||0),0);
+        const openingPaid = Math.max(0,paid-paymentSum);
+        return `<tr>
+          <td style="padding:8px;border-bottom:1px solid #ddd">${escapeHTML(p.date||'—')}<br><small>استحقاق: ${escapeHTML(p.dueDate||'غير محدد')}</small></td>
+          <td style="padding:8px;border-bottom:1px solid #ddd">${escapeHTML(p.itemName||'فاتورة')}</td>
+          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(total)}</td>
+          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(paid)}</td>
+          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(rem)}</td>
+        </tr>
+        <tr><td colspan="5" style="padding:8px 12px;background:#f8fafc;font-size:12px">
+          <strong>حركات السداد:</strong>
+          ${openingPaid>0?`<div>مدفوع سابقاً (دون تفصيل تاريخي): ${formatMoney(openingPaid)}</div>`:''}
+          ${payments.length?payments.map(x=>`<div>${escapeHTML(x.date||'—')} — ${formatMoney(x.amount)} ${x.note?' · '+escapeHTML(x.note):''}</div>`).join(''):'<div>لا توجد دفعات تفصيلية مسجلة.</div>'}
+        </td></tr>`;
+      }).join('');
+      const root=document.getElementById('supplier-ledger-root');
+      root.innerHTML=`
+        <div class="rounded-xl border border-amber-500/30 bg-slate-950/70 p-3">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <div><h3 class="font-black text-amber-300">كشف حساب: ${escapeHTML(supplier)}</h3><p class="text-[10px] text-slate-400">عدد الفواتير: ${invoices.length}</p></div>
+            <div class="flex gap-2"><button onclick="renderSupplierLedger()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">رجوع</button><button onclick="printSupplierAccount(${JSON.stringify(supplier).replace(/</g,'\\u003c')})" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
+          </div>
+          <div class="flex flex-wrap gap-3 text-xs mb-3"><span>الفواتير: <b class="text-amber-300">${formatMoney(group.total)}</b></span><span>المدفوع: <b class="text-emerald-300">${formatMoney(group.paid)}</b></span><span>المتبقي: <b class="text-rose-300">${formatMoney(group.remaining)}</b></span></div>
+          <div class="overflow-x-auto"><table class="w-full text-right text-[11px] min-w-[560px]"><thead><tr class="text-slate-400 bg-slate-900"><th class="p-2">التاريخ</th><th class="p-2">الفاتورة</th><th class="p-2">الإجمالي</th><th class="p-2">المدفوع</th><th class="p-2">المتبقي</th></tr></thead><tbody>${body}</tbody></table></div>
+        </div>`;
+    }
+
+    function printSupplierAccount(supplier) {
+      const group=getSupplierLedgerRows().find(g=>g.supplier===supplier); if(!group) return;
+      const rows=group.invoices.map(p=>{
+        const payments=Array.isArray(p.payments)?p.payments:[];
+        const paymentRows=payments.map(x=>`<div>${escapeHTML(x.date||'—')} — ${formatMoney(x.amount)} ${escapeHTML(x.note||'')}</div>`).join('');
+        const legacy=Math.max(0,(Number(p.paid)||0)-payments.reduce((n,x)=>n+(Number(x.amount)||0),0));
+        return `<tr><td>${escapeHTML(p.date||'')}</td><td>${escapeHTML(p.itemName||'')}</td><td>${formatMoney(p.total)}</td><td>${formatMoney(p.paid)}</td><td>${formatMoney(Math.max(0,(Number(p.total)||0)-(Number(p.paid)||0)))}</td></tr><tr><td colspan="5"><b>دفعات:</b> ${paymentRows||'لا توجد دفعات تفصيلية'} ${legacy>0?' · مدفوع سابقاً دون تفصيل: '+formatMoney(legacy):''}</td></tr>`;
+      }).join('');
+      const win=window.open('','_blank','width=900,height=700');
+      if(!win){showToast('اسمح بفتح النافذة المنبثقة لطباعة الكشف.','warn');return;}
+      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب المورد</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px}th{background:#eee}.sum{display:flex;gap:25px;margin-top:18px;font-weight:bold}</style><h2>كشف حساب المورد: ${escapeHTML(supplier)}</h2><p>تاريخ الطباعة: ${todayISO()}</p><div class="sum"><span>إجمالي الفواتير: ${formatMoney(group.total)}</span><span>المدفوع: ${formatMoney(group.paid)}</span><span>المتبقي: ${formatMoney(group.remaining)}</span></div><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print();<\/script></html>`);
+      win.document.close();
     }
 
     function renderPurchasesTable() {
@@ -2000,6 +2106,7 @@
       const sumTotal = filtered.reduce((s, p) => s + (Number(p.total) || 0), 0);
       const sumRem = filtered.reduce((s, p) => s + Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0)), 0);
 
+      renderSupplierLedger();
       document.getElementById('purchases-filter-summary').innerHTML = `
         <span>عدد الفواتير المعروضة: <strong class="text-white">${filtered.length}</strong></span>
         <div class="flex items-center gap-3">
