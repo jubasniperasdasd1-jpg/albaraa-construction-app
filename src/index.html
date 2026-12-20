@@ -279,6 +279,7 @@
           <span id="badge-purchases-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-amber-300">0</span>
         </button>
         <button onclick="switchMainTab('site-logs')" id="nav-site-logs" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📋</span><span>يوميات الموقع</span></button>
+        <button onclick="switchMainTab('cashbox')" id="nav-cashbox" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>💰</span><span>الصندوق</span></button>
         <button onclick="switchMainTab('alerts')" id="nav-alerts" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>🔔</span><span>التنبيهات</span><span id="badge-alerts-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-rose-300">0</span></button>
         <button onclick="switchMainTab('materials')" id="nav-materials" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📦</span><span>المواد والمستودعات</span></button>
         <button onclick="switchMainTab('units')" id="nav-units"
@@ -727,6 +728,7 @@
 
     <section id="tab-site-logs" class="hidden space-y-4"><div id="site-logs-root"></div></section>
     <section id="tab-alerts" class="hidden space-y-4"><div id="alerts-root"></div></section>
+    <section id="tab-cashbox" class="hidden space-y-4"><div id="cashbox-root"></div></section>
 
     <section id="tab-settings" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1264,6 +1266,7 @@
         units: buildInitialUnits(),
         workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, plans: [],
         siteLogs: [],
+        cashTransactions: [],
         materialItems: [], materialMoves: [], warehouses: [{ id: 'main', name: 'المستودع الرئيسي' }, { id: 'site', name: 'مستودع موقع المشروع' }],
         capital: [],
       };
@@ -1345,6 +1348,7 @@
             ...createEmptyState(),
             ...parsed,
             siteLogs: Array.isArray(parsed.siteLogs) ? parsed.siteLogs : [],
+            cashTransactions: Array.isArray(parsed.cashTransactions) ? parsed.cashTransactions : [],
             settings: { ...createEmptyState().settings, ...(parsed.settings || {}) },
           };
         }
@@ -1401,7 +1405,7 @@
       if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false; /* هذه التبويبات خاصة بمحضر واحد */
       activeMainTab = tab;
       document.getElementById('kpi-strip').classList.toggle('hidden', tab !== 'dashboard');
-      ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
+      ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -1990,12 +1994,15 @@
       if (amt > remaining + 0.001) { showToast('المبلغ أكبر من المتبقي على الفاتورة.', 'error'); return; }
       p.paid = Math.min(Number(p.total) || 0, (Number(p.paid) || 0) + amt);
       if (!Array.isArray(p.payments)) p.payments = [];
-      p.payments.push({
+      const payment = {
         id: genId('pay'),
         date: document.getElementById('sup-pay-date').value || todayISO(),
         amount: amt,
         note: document.getElementById('sup-pay-note').value.trim()
-      });
+      };
+      const cashTx = CASH.add({date:payment.date,type:'out',category:'سداد مورد',description:`سداد فاتورة ${p.itemName || ''} — ${p.supplier || 'مورد'}`,amount:amt,note:payment.note,source:'supplier',sourceId:payment.id});
+      if (cashTx) payment.cashTransactionId = cashTx.id;
+      p.payments.push(payment);
       saveState();
       closeModal('modal-pay-supplier');
       renderKPIsAndHeader();
@@ -2739,7 +2746,10 @@
       const note = document.getElementById('pay-note').value.trim();
       if (amount <= 0) return;
 
-      u.sale.payments.push({ id: genId('pay'), date, amount, note: note || 'دفعة حساب' });
+      const payment = { id: genId('pay'), date, amount, note: note || 'دفعة حساب' };
+      const cashTx = CASH.add({date,type:'in',category:'دفعة مشترٍ',description:`دفعة من ${u.sale.buyer || 'مشترٍ'} — ${u.name || 'وحدة'}`,amount,note:payment.note,source:'buyer',sourceId:payment.id});
+      if (cashTx) payment.cashTransactionId = cashTx.id;
+      u.sale.payments.push(payment);
       saveState();
       closeModal('modal-add-payment');
       renderKPIsAndHeader();
@@ -2750,6 +2760,11 @@
     function deleteBuyerPayment(unitId, payId) {
       const u = state.units.find(x => x.id === unitId);
       if (!u || !u.sale) return;
+      const existingPayment = (u.sale.payments || []).find(p => p.id === payId);
+      if (existingPayment && existingPayment.cashTransactionId) {
+        showToast('هذه الدفعة سُجلت في الصندوق. لا تحذفها من سجل المشتري حتى لا يختل الرصيد؛ سجّل حركة عكسية عند الحاجة.', 'warn');
+        return;
+      }
       openConfirmModal('حذف الدفعة؟', 'هل أنت متأكد من حذف هذه الدفعة من سجل المشتري؟', () => {
         u.sale.payments = u.sale.payments.filter(p => p.id !== payId);
         saveState();
@@ -3587,11 +3602,96 @@
       return {render,save,reset,remove,printReport,clearFilters};
     })();
 
+    /* ===== الصندوق المالي: سجل موحد للحركات اليدوية ودفعات الموردين والمشترين ===== */
+    const CASH = (() => {
+      const rows = () => Array.isArray(state.cashTransactions) ? state.cashTransactions : [];
+      const add = (data) => {
+        if (!Array.isArray(state.cashTransactions)) state.cashTransactions = [];
+        if (data.sourceId && state.cashTransactions.some(x => x.source === data.source && x.sourceId === data.sourceId)) return null;
+        const tx = { id: genId('cash'), date: data.date || todayISO(), type: data.type,
+          category: data.category || 'أخرى', description: data.description || '',
+          amount: Math.abs(Number(data.amount) || 0), source: data.source || 'manual',
+          sourceId: data.sourceId || '', note: data.note || '' };
+        state.cashTransactions.push(tx);
+        return tx;
+      };
+      const totals = () => rows().reduce((a,x) => {
+        const amount = Math.max(0, Number(x.amount) || 0);
+        if (x.type === 'in') a.in += amount;
+        if (x.type === 'out') a.out += amount;
+        return a;
+      }, {in:0,out:0});
+      function addManual(e) {
+        e.preventDefault();
+        const amount = Number(document.getElementById('cash-amount').value) || 0;
+        const date = document.getElementById('cash-date').value || todayISO();
+        const type = document.getElementById('cash-type').value;
+        const description = document.getElementById('cash-description').value.trim();
+        const category = document.getElementById('cash-category').value;
+        const note = document.getElementById('cash-note').value.trim();
+        if (!(amount > 0) || !description) { showToast('أدخل مبلغاً صحيحاً وبياناً للحركة.', 'error'); return; }
+        add({date,type,amount,description,category,note,source:'manual'});
+        saveState(); e.target.reset(); document.getElementById('cash-date').value = todayISO();
+        render(); showToast('تم تسجيل الحركة في الصندوق.', 'success');
+      }
+      function remove(id) {
+        const tx = rows().find(x => x.id === id);
+        if (!tx) return;
+        if (tx.source !== 'manual') { showToast('هذه الحركة مرتبطة بدفعة مورد أو مشترٍ؛ لا يمكن حذفها من الصندوق مباشرة.', 'warn'); return; }
+        openConfirmModal('حذف الحركة النقدية؟','سيتم حذف الحركة اليدوية من سجل الصندوق.',() => {
+          state.cashTransactions = rows().filter(x => x.id !== id);
+          saveState(); render(); showToast('تم حذف الحركة.', 'success');
+        });
+      }
+      function render() {
+        const el = document.getElementById('cashbox-root'); if (!el) return;
+        const all = [...rows()].sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+        const t = totals(), balance = t.in - t.out;
+        const body = all.length ? all.map(x => {
+          const linked = x.source !== 'manual';
+          const sign = x.type === 'in' ? '+' : '-';
+          const color = x.type === 'in' ? 'text-emerald-300' : 'text-rose-300';
+          return `<tr class="border-b border-slate-800/80">
+            <td class="p-2.5 whitespace-nowrap">${escapeHTML(x.date || '')}</td>
+            <td class="p-2.5">${escapeHTML(x.description || x.category || 'حركة نقدية')}<div class="text-[10px] text-slate-500">${escapeHTML(x.category || '')}${x.note ? ' · '+escapeHTML(x.note) : ''}</div></td>
+            <td class="p-2.5">${x.type === 'in' ? 'قبض' : 'صرف'}</td>
+            <td class="p-2.5 font-black ${color} whitespace-nowrap">${sign} ${formatMoney(x.amount)}</td>
+            <td class="p-2.5 text-center">${linked ? '<span class="text-[10px] text-sky-300">مرتبطة</span>' : `<button onclick="CASH.remove('${escapeHTML(x.id)}')" class="text-rose-300 font-bold">حذف</button>`}</td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="5" class="p-8 text-center text-slate-400">لا توجد حركات نقدية بعد. سجّل رصيداً افتتاحياً أو أول حركة قبض وصرف.</td></tr>';
+        el.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="glass-panel rounded-2xl p-4 border border-emerald-500/25"><div class="text-xs text-slate-400">إجمالي المقبوضات</div><div class="text-xl font-black text-emerald-300 mt-1">${formatMoney(t.in)}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border border-rose-500/25"><div class="text-xs text-slate-400">إجمالي المصروفات</div><div class="text-xl font-black text-rose-300 mt-1">${formatMoney(t.out)}</div></div>
+            <div class="glass-panel rounded-2xl p-4 border border-amber-500/30"><div class="text-xs text-slate-400">الرصيد الحالي للصندوق</div><div class="text-xl font-black ${balance >= 0 ? 'text-amber-300' : 'text-rose-300'} mt-1">${formatMoney(balance)}</div></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4 border border-amber-500/25">
+            <h3 class="font-extrabold text-amber-300 mb-1">➕ تسجيل حركة نقدية</h3>
+            <p class="text-[10px] text-slate-400 mb-3">استخدم «قبض» لتسجيل الرصيد الافتتاحي أيضاً. دفعات الموردين والمشترين تُضاف تلقائياً.</p>
+            <form onsubmit="CASH.addManual(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+              <select id="cash-type" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100"><option value="in">قبض نقدي</option><option value="out">صرف نقدي</option></select>
+              <select id="cash-category" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100"><option>رصيد افتتاحي</option><option>إيداع</option><option>سحب</option><option>نقل نقدي</option><option>مصروفات تشغيلية</option><option>أخرى</option></select>
+              <input id="cash-date" type="date" required class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" value="${todayISO()}" />
+              <input id="cash-amount" type="number" min="0.01" step="0.01" required placeholder="المبلغ" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" />
+              <input id="cash-description" required placeholder="بيان الحركة" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" />
+              <button type="submit" class="rounded-xl bg-amber-500 text-slate-950 font-black px-3 py-2.5">حفظ الحركة</button>
+              <input id="cash-note" placeholder="ملاحظة (اختياري)" class="sm:col-span-2 lg:col-span-6 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-slate-100" />
+            </form>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-100">📒 سجل حركة الصندوق</h3><span class="text-[10px] text-slate-400">${all.length} حركة</span></div>
+            <div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2.5">التاريخ</th><th class="p-2.5">البيان</th><th class="p-2.5">النوع</th><th class="p-2.5">المبلغ</th><th class="p-2.5">إجراء</th></tr></thead><tbody>${body}</tbody></table></div>
+          </div>`;
+      }
+      return {add,render,addManual,remove};
+    })();
+
     function renderCurrentView() {
       if (activeMainTab === 'purchases') renderPurchasesTable();
       if (activeMainTab === 'materials') MAT.render();
       if (activeMainTab === 'site-logs') SITE.render();
       if (activeMainTab === 'alerts') ALERTS.render();
+      if (activeMainTab === 'cashbox') CASH.render();
       if (activeMainTab === 'units') {
         if (unitsPlanView === 'list') renderUnitsListTable();
         else renderBlueprintAndInspector();
