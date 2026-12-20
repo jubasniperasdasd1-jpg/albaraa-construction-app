@@ -2848,15 +2848,37 @@
     }
 
     function importBackupJSON(e) {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
+      // لا نقرأ ملفات ضخمة أو نستبدل بيانات الجهاز دون موافقة صريحة.
+      if (file.size > 50 * 1024 * 1024) {
+        showToast('حجم ملف النسخة أكبر من الحد المسموح (50 MB).', 'error');
+        e.target.value = '';
+        return;
+      }
+      if (!confirm('تنبيه: استيراد النسخة سيستبدل بيانات المشروع الحالي أو بيانات جميع المحاضر بحسب نوع الملف.\n\nتأكد من وجود نسخة احتياطية حديثة قبل المتابعة. هل تريد الاستمرار؟')) {
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (parsed && parsed.v === 2 && parsed.projects) { restoreFullBackup(parsed); return; }
-          if (!parsed || !Array.isArray(parsed.units) || !Array.isArray(parsed.purchases)) {
-            showToast('ملف النسخة الاحتياطية غير صالح!', 'error');
+          if (parsed && parsed.v === 2 && parsed.projects && typeof parsed.projects === 'object' && !Array.isArray(parsed.projects)) {
+            const ids = Object.keys(parsed.projects);
+            const valid = ids.length > 0 && ids.every(id => {
+              const p = parsed.projects[id];
+              return p && typeof p === 'object' && Array.isArray(p.units) && Array.isArray(p.stages) && Array.isArray(p.purchases);
+            });
+            if (!valid) {
+              showToast('النسخة الكاملة ناقصة أو تحتوي على محضر غير سليم. لم يتم تغيير أي بيانات.', 'error');
+              return;
+            }
+            restoreFullBackup(parsed);
+            return;
+          }
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.units) || !Array.isArray(parsed.purchases)) {
+            showToast('ملف النسخة الاحتياطية غير صالح. لم يتم تغيير أي بيانات.', 'error');
             return;
           }
           state = { ...createEmptyState(), ...parsed };
@@ -2864,11 +2886,16 @@
           renderAll();
           showToast('تم استيراد النسخة الاحتياطية بنجاح ✓', 'success');
         } catch (err) {
-          showToast('حدث خطأ أثناء قراءة الملف!', 'error');
+          showToast('تعذّر قراءة الملف أو أن تنسيقه غير صالح. لم يتم تغيير أي بيانات.', 'error');
+        } finally {
+          e.target.value = '';
         }
       };
+      reader.onerror = () => {
+        showToast('تعذّرت قراءة ملف النسخة الاحتياطية.', 'error');
+        e.target.value = '';
+      };
       reader.readAsText(file);
-      e.target.value = '';
     }
 
     function downloadCSV(filename, rows) {
