@@ -414,6 +414,7 @@
                 class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2.5 text-slate-100 placeholder-slate-500" />
             </div>
 
+            <div class="text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded-xl px-3 py-2 mb-2">📦 عند حفظ فاتورة مادة، تُضاف كميتها تلقائياً إلى المستودع الرئيسي. الأجور والمصاريف غير المخزنية لا تُضاف للمخزون.</div>
             <div class="grid grid-cols-3 gap-2">
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">الكمية *</label>
@@ -1770,10 +1771,14 @@
       };
 
       if (editId) {
+        const previous = state.purchases.find(p => p.id === editId);
+        if (previous) MAT.voidPurchaseReceipt(previous);
+        MAT.receivePurchase(entry);
         const idx = state.purchases.findIndex(p => p.id === editId);
         if (idx !== -1) state.purchases[idx] = entry;
         showToast('تم تعديل الفاتورة بنجاح ✓', 'success');
       } else {
+        MAT.receivePurchase(entry);
         state.purchases.unshift(entry);
         showToast(`تم تسجيل شراء ${entry.itemName} بمبلغ ${formatMoney(entry.total)} ✓`, 'success');
       }
@@ -1814,6 +1819,7 @@
         'حذف فاتورة المشتريات؟',
         `هل تريد حذف فاتورة «${p.itemName}» بتاريخ ${p.date} ومبلغ ${formatMoney(p.total)}؟`,
         () => {
+          MAT.voidPurchaseReceipt(p);
           state.purchases = state.purchases.filter(x => x.id !== id);
           saveState();
           renderKPIsAndHeader();
@@ -3249,8 +3255,32 @@
           '<div class="glass-panel rounded-2xl p-4"><h2 class="font-extrabold text-amber-300 mb-3">🧾 آخر حركات المخزون</h2>'+
           (recent.length ? '<div class="space-y-2">'+recent.map(m=>{const it=items().find(i=>i.id===m.itemId);const ty={in:'استلام',out:'صرف',transfer:'تحويل'}[m.type]||'حركة';return '<div class="rounded-xl bg-slate-950/50 border border-slate-800 p-3 text-xs"><div class="flex justify-between gap-2"><b>'+escapeHTML(it?it.name:'صنف محذوف')+' · '+ty+'</b><b class="tabular-nums">'+fmt(m.qty)+'</b></div><div class="text-slate-400 mt-1">'+escapeHTML(m.date||'')+' · '+(m.type==='in'?'إلى '+escapeHTML((stores().find(w=>w.id===m.to)||{}).name||''):m.type==='out'?'من '+escapeHTML((stores().find(w=>w.id===m.from)||{}).name||''):'من '+escapeHTML((stores().find(w=>w.id===m.from)||{}).name||'')+' إلى '+escapeHTML((stores().find(w=>w.id===m.to)||{}).name||''))+(m.note?' · '+escapeHTML(m.note):'')+'</div></div>';}).join('')+'</div>' : '<p class="text-sm text-slate-400">لم تسجل أي حركة مخزون حتى الآن.</p>')+'</div></div>';
       }
+      const stockableCategories = ['steel','cement','sand','gravel','blocks','stone','plumbing_elec','finishing'];
+      function voidPurchaseReceipt(p) {
+        if (!p || !p.inventoryMoveId) return;
+        const old = moves().find(m => m.id === p.inventoryMoveId);
+        if (old) old.void = true;
+        p.inventoryMoveId = null;
+      }
+      function receivePurchase(p) {
+        if (!p || !stockableCategories.includes(p.category) || !(n(p.qty) > 0)) return;
+        const label = String(p.itemName || CATEGORIES[p.category]?.name || 'مادة').trim();
+        const unit = String(p.unit || CATEGORIES[p.category]?.defaultUnit || 'وحدة').trim();
+        let item = items().find(i => String(i.name).trim().toLowerCase() === label.toLowerCase() && String(i.unit).trim().toLowerCase() === unit.toLowerCase());
+        if (!item) {
+          item = { id: uid(), name: label, unit, minQty: 0, createdAt: new Date().toISOString() };
+          items().push(item);
+        }
+        const move = { id: uid(), itemId: item.id, type: 'in', qty: n(p.qty), from: '', to: 'main', date: p.date || todayISO(), note: 'استلام تلقائي من فاتورة مشتريات ' + (p.supplier || '') + (p.notes ? ' — ' + p.notes : ''), purchaseId: p.id, createdAt: new Date().toISOString() };
+        moves().unshift(move);
+        p.inventoryItemId = item.id;
+        p.inventoryMoveId = move.id;
+        p.inventoryStoreId = 'main';
+      }
       return {
         render,
+        voidPurchaseReceipt,
+        receivePurchase,
         toggle() { const t=g('mat-type'); if(!t)return; const tr=t.value==='transfer', out=t.value==='out'; g('mat-from-wrap').classList.toggle('hidden',!tr&&!out); g('mat-to-wrap').classList.toggle('hidden',!tr); },
         addItem() {
           const name=(g('mat-name')?.value||'').trim(), unit=(g('mat-unit')?.value||'').trim(), min=n(g('mat-min')?.value);
