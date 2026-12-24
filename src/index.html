@@ -368,6 +368,8 @@
     #tab-settings .bg-slate-900, #tab-settings .bg-slate-950, #tab-settings .bg-slate-800 {background:#f7f8fa !important;color:#303640 !important}
     #tab-settings .border-slate-700, #tab-settings .border-slate-800 {border-color:#e5e7eb !important}
     #tab-settings button.bg-amber-500, #tab-settings button.bg-sky-600 {color:#fff !important}
+    html{font-size:16px}body,body button,body input,body select,body textarea{font-family:'Tajawal','Cairo',sans-serif!important}body{font-size:16px!important;line-height:1.65!important}main label,main input,main select,main textarea,main button{font-size:.96rem!important}main h1{font-size:1.55rem!important}main h2{font-size:1.25rem!important}main h3{font-size:1.1rem!important}
+    body[data-app-theme="dark"]{background:#111827!important;color:#e5e7eb!important}body[data-app-theme="dark"] header#app-header,body[data-app-theme="dark"] .glass-panel,body[data-app-theme="dark"] main .glass-panel,body[data-app-theme="dark"] #tab-settings details{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] main,body[data-app-theme="dark"] main section,body[data-app-theme="dark"] main h1,body[data-app-theme="dark"] main h2,body[data-app-theme="dark"] main h3,body[data-app-theme="dark"] main h4,body[data-app-theme="dark"] main label,body[data-app-theme="dark"] main strong,body[data-app-theme="dark"] main summary{color:#f3f4f6!important}body[data-app-theme="dark"] main p,body[data-app-theme="dark"] main .text-slate-400,body[data-app-theme="dark"] main .text-slate-500{color:#cbd5e1!important}body[data-app-theme="dark"] main input,body[data-app-theme="dark"] main select,body[data-app-theme="dark"] main textarea{background:#111827!important;color:#f9fafb!important;border-color:#4b5563!important}body[data-app-theme="dark"] #tab-settings details[open],body[data-app-theme="dark"] #tab-settings details[open]>summary{background:#111827!important}body[data-app-theme="dark"] #tab-home .hm-section{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] #btn-back-home,body[data-app-theme="dark"] #btn-main-menu{background:#1f2937!important;color:#f9fafb!important;border-color:#4b5563!important}.app-theme-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}body[data-app-theme="dark"] .app-theme-toggle{background:#1f2937;border-color:#374151}.app-theme-toggle button{border-radius:11px;padding:9px 14px;font-weight:800;background:#e8f0ff;color:#24558b}body[data-app-theme="dark"] .app-theme-toggle button{background:#334155;color:#e2e8f0}
     #toast-container {color:#20242b}
     @media (max-width:520px) {
       #header-office-name {font-size:1.05rem !important}
@@ -433,7 +435,9 @@
     <nav id="main-navigation" class="hidden max-w-[1440px] mx-auto px-3 sm:px-5 pb-2.5">
       <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
         <button onclick="switchMainTab('home')" id="nav-home" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>🏠</span><span>الرئيسية</span></button>
-        <button onclick="switchMainTab('purchases')" id="nav-purchases"
+        <button onclick="switchMainTab('journal')" id="nav-journal" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>📒</span><span>دفتر اليومية</span></button>
+        <button onclick="switchMainTab('office')" id="nav-office" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700"><span>🏢</span><span>المكتب</span></button>
+        <button onclick="switchMainTab('purchases')"
           class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-slate-800/90 text-slate-300 hover:bg-slate-700">
           <span>🧱</span><span>المشتريات والمصاريف</span>
           <span id="badge-purchases-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/60 text-amber-300">0</span>
@@ -468,7 +472,7 @@
   </header>
 
   <!-- زر عودة صغير يظهر داخل الأقسام فقط بعد إخفاء القائمة الرئيسية -->
-  <button id="btn-back-home" onclick="switchMainTab('home')" class="hidden no-print fixed top-3 right-3 z-50 px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm shadow-lg" aria-label="العودة إلى الرئيسية">← الرئيسية</button>
+  <button id="btn-back-home" onclick="goBackOneStep()" class="hidden no-print fixed top-3 right-3 z-50 px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm shadow-lg" aria-label="رجوع خطوة واحدة">← رجوع</button>
 
   <!-- الشريط المالي التنفيذي (KPI Cards) — ظاهر دائماً -->
   <section id="kpi-strip" class="hidden no-print max-w-[1440px] w-full mx-auto px-3 sm:px-5 pt-4">
@@ -885,6 +889,8 @@
     <section id="tab-materials" class="hidden space-y-4"><div id="materials-root"></div></section>
 
     <section id="tab-home" class="hidden"><div id="hm-root"></div></section>
+    <section id="tab-journal" class="hidden space-y-4"><div id="journal-root"></div></section>
+    <section id="tab-office" class="hidden space-y-4"><div id="office-root"></div></section>
 
     <section id="tab-workshops" class="hidden space-y-4"><div id="ws-root"></div></section>
 
@@ -903,6 +909,7 @@
           <div><h2 class="text-lg font-extrabold text-white">إعدادات النظام</h2><p class="text-xs text-slate-400 mt-1">كل ما تحتاجه لإدارة المكتب والبيانات والتطبيق في مكان واحد.</p></div>
         </div>
       </div>
+      <div class="app-theme-toggle"><div><strong>مظهر التطبيق</strong><p class="text-sm text-slate-500">اختر الوضع النهاري أو الليلي.</p></div><button type="button" id="app-theme-toggle-btn" onclick="APP_THEME.toggle()">🌙 تفعيل الوضع الليلي</button></div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <!-- إعدادات المكتب والعملة -->
         <div class="lg:col-span-6 glass-panel rounded-2xl p-4 space-y-4">
@@ -1467,7 +1474,7 @@
         units: buildInitialUnits(),
         workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, plans: [],
         siteLogs: [],
-        cashTransactions: [], workers: [], workerPayments: [], workerAccruals: [], workerDeductions: [],
+        cashTransactions: [], journalEntries: [], officeEntries: [], workers: [], workerPayments: [], workerAccruals: [], workerDeductions: [],
         materialItems: [], materialMoves: [], warehouses: [{ id: 'main', name: 'المستودع الرئيسي' }, { id: 'site', name: 'مستودع موقع المشروع' }],
         capital: [],
       };
@@ -1475,6 +1482,8 @@
 
     let state = createEmptyState();
     let activeMainTab = 'home';
+    const mainTabHistory=[];
+    function goBackOneStep(){const d=document.querySelector('#tab-settings details[open]');if(d){d.open=false;return true;}const prev=mainTabHistory.pop()||'home';return switchMainTab(prev,{fromHistory:true});}
     let unitsPlanView = 'ground'; // ground | residential | list
     let selectedResFloor = 1;
     let selectedUnitId = 'shop_1';
@@ -1551,6 +1560,8 @@
             ...parsed,
             siteLogs: Array.isArray(parsed.siteLogs) ? parsed.siteLogs : [],
             cashTransactions: Array.isArray(parsed.cashTransactions) ? parsed.cashTransactions : [],
+            journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
+            officeEntries: Array.isArray(parsed.officeEntries) ? parsed.officeEntries : [],
             settings: { ...createEmptyState().settings, ...(parsed.settings || {}) },
           };
         }
@@ -1630,8 +1641,10 @@
       return shouldOpen;
     }
 
-    function switchMainTab(tab) {
-      const tabs = ['home', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'];
+    function switchMainTab(tab, options = {}) {
+      const tabs = ['home', 'journal', 'office', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'settings'];
+      if(!options.fromHistory&&activeMainTab!==tab)mainTabHistory.push(activeMainTab);
+      if(mainTabHistory.length>80)mainTabHistory.shift();
       if (!tabs.includes(tab)) {
         if (typeof showToast === 'function') showToast('القسم المطلوب غير معروف', 'error');
         return false;
@@ -1667,6 +1680,8 @@
       });
       try {
         renderCurrentView();
+        if(tab==='journal')JOURNAL.render();
+        if(tab==='office')JOURNAL.renderOffice();
       } catch (error) {
         console.error('Navigation render failed:', tab, error);
         if (typeof showToast === 'function') showToast('تم فتح القسم، لكن حدث خطأ أثناء تحميل محتواه. أعد المحاولة أو راجع سجل الأخطاء.', 'error');
@@ -4976,6 +4991,15 @@
       };
     })();
 
+    const JOURNAL=(()=>{const rows=()=>Array.isArray(state.journalEntries)?state.journalEntries:(state.journalEntries=[]),office=()=>Array.isArray(state.officeEntries)?state.officeEntries:(state.officeEntries=[]),money=n=>formatMoney(n);
+      function add(e){e.preventDefault();const date=document.getElementById('journal-date').value||todayISO(),type=document.getElementById('journal-type').value,scope=document.getElementById('journal-scope').value,amount=Number(document.getElementById('journal-amount').value)||0,category=document.getElementById('journal-category').value,description=document.getElementById('journal-description').value.trim(),note=document.getElementById('journal-note').value.trim();if(!description||!(amount>0)||!Number.isFinite(amount))return showToast('أدخل البيان ومبلغاً صحيحاً.','error');const id=genId('journal'),tx=CASH.add({date,type,amount,category:scope==='office'?'مصروفات المكتب':category,description,note,source:'journal',sourceId:id});if(!tx)return showToast('تعذر ترحيل الحركة إلى الصندوق؛ لم تُحفظ.','error');rows().unshift({id,date,type,scope,amount,category,description,note,cashTransactionId:tx.id});if(scope==='office')office().unshift(id);saveState();render();showToast('تم حفظ الحركة وترحيلها تلقائياً إلى الصندوق.','success');}
+      function remove(id){const x=rows().find(v=>v.id===id);if(!x)return;openConfirmModal('حذف حركة اليومية؟','سيتم حذفها من اليومية والصندوق المرتبط بها.',()=>{state.journalEntries=rows().filter(v=>v.id!==id);state.officeEntries=office().filter(v=>v!==id);state.cashTransactions=(state.cashTransactions||[]).filter(v=>v.id!==x.cashTransactionId);saveState();render();showToast('تم حذف الحركة من السجلين.','success');});}
+      function table(list){return '<div class="glass-panel p-4 overflow-x-auto"><table class="w-full min-w-[650px] text-right text-sm"><thead><tr class="border-b"><th class="p-2">التاريخ</th><th class="p-2">النوع</th><th class="p-2">البيان</th><th class="p-2">التصنيف</th><th class="p-2">المبلغ</th><th class="p-2">إجراء</th></tr></thead><tbody>'+(list.map(x=>'<tr class="border-b"><td class="p-2">'+escapeHTML(x.date)+'</td><td class="p-2">'+(x.type==='in'?'وارد':'صادر')+'</td><td class="p-2">'+escapeHTML(x.description)+'</td><td class="p-2">'+escapeHTML(x.scope==='office'?'مصروف مكتب':x.category)+'</td><td class="p-2 font-extrabold">'+money(x.amount)+'</td><td class="p-2"><button type="button" class="text-rose-600 font-bold" onclick="JOURNAL.remove(\''+x.id+'\')">حذف</button></td></tr>').join('')||'<tr><td colspan="6" class="p-4 text-center text-slate-500">لا توجد حركات مسجلة بعد.</td></tr>')+'</tbody></table></div>';}
+      function render(){const root=document.getElementById('journal-root');if(!root)return;const all=rows(),inc=all.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0),out=all.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0);root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">📒 دفتر اليومية</h2><p class="text-sm text-slate-500">سجّل الواردات والصادرات والمصاريف مرة واحدة؛ وتُرحّل الحركة إلى الصندوق تلقائياً.</p></div><div class="grid grid-cols-2 gap-3"><div class="glass-panel p-4">الواردات<strong class="block text-xl text-emerald-600">'+money(inc)+'</strong></div><div class="glass-panel p-4">الصادرات<strong class="block text-xl text-rose-600">'+money(out)+'</strong></div></div><form onsubmit="JOURNAL.add(event)" class="glass-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><h3 class="sm:col-span-2 text-lg font-extrabold">إضافة حركة جديدة</h3><label>التاريخ<input id="journal-date" type="date" required value="'+todayISO()+'" class="w-full mt-1 p-3"></label><label>نوع الحركة<select id="journal-type" class="w-full mt-1 p-3"><option value="in">وارد</option><option value="out">صادر / مصروف</option></select></label><label>جهة الحركة<select id="journal-scope" class="w-full mt-1 p-3"><option value="project">المشروع الحالي</option><option value="office">المكتب</option></select></label><label>التصنيف<select id="journal-category" class="w-full mt-1 p-3"><option>مواد ومشتريات</option><option>أجور ورواتب</option><option>نقل ومحروقات</option><option>إيجار</option><option>خدمات وفواتير</option><option>صيانة</option><option>إيرادات أخرى</option><option>أخرى</option></select></label><label>المبلغ<input id="journal-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 p-3"></label><label class="sm:col-span-2">البيان<input id="journal-description" required maxlength="180" class="w-full mt-1 p-3" placeholder="تفاصيل الحركة"></label><label class="sm:col-span-2">ملاحظات<textarea id="journal-note" maxlength="500" rows="2" class="w-full mt-1 p-3"></textarea></label><button class="sm:col-span-2 rounded-xl bg-blue-700 text-white p-3 font-extrabold">حفظ وترحيل الحركة تلقائياً</button></form><h3 class="text-lg font-extrabold">سجل الحركات</h3>'+table(all.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')))+'</div>';}
+      function renderOffice(){const root=document.getElementById('office-root');if(!root)return;const list=rows().filter(x=>x.scope==='office').sort((a,b)=>(b.date||'').localeCompare(a.date||'')),total=list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0);root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">🏢 حساب المكتب</h2><p class="text-sm text-slate-500">المصاريف الإدارية والتشغيلية الخاصة بالمكتب، منفصلة عن المشروع.</p></div><div class="glass-panel p-4">إجمالي مصاريف المكتب<strong class="block text-2xl text-rose-600">'+money(total)+'</strong></div><h3 class="text-lg font-extrabold">حركات المكتب</h3>'+table(list)+'</div>';}
+      return {add,remove,render,renderOffice};})();
+    const APP_THEME=(()=>{const KEY='albaraa_app_theme_v1';function apply(){let t='light';try{t=localStorage.getItem(KEY)==='dark'?'dark':'light'}catch(e){}document.body.setAttribute('data-app-theme',t);const b=document.getElementById('app-theme-toggle-btn');if(b)b.textContent=t==='dark'?'☀️ تفعيل الوضع النهاري':'🌙 تفعيل الوضع الليلي';}function toggle(){const t=document.body.getAttribute('data-app-theme')==='dark'?'light':'dark';try{localStorage.setItem(KEY,t)}catch(e){}document.body.setAttribute('data-app-theme',t);apply();}return {apply,toggle};})();
+
     /* ===== الشاشة الرئيسية (أزرار سريعة + بطاقات أرصدة) + كشف حساب + الحركة اليومية ===== */
     const HM = (() => {
       const g = id => document.getElementById(id);
@@ -5042,6 +5066,7 @@
             ['💰','الصندوق',one(WS.box('USD'),'USD') + one(WS.box('SYP'),'SYP')]
           ].map(x => `<div class="hm-kpi"><div class="hm-kpi-icon">${x[0]}</div><div class="hm-kpi-value">${x[2]}</div><div class="hm-kpi-label">${x[1]}</div></div>`).join('');
           const sections = [
+            ['📒','دفتر اليومية','journal'],['🏢','المكتب ومصاريفه','office'],
             ['🏗️','إدارة المشاريع','projects'],['🧾','المشتريات والمصاريف','purchases'],
             ['📋','يوميات الموقع','site-logs'],['💰','الصندوق والدفعات','workshops'],
             ['👷','العمال والرواتب','payroll'],['🔔','التنبيهات','alerts'],
@@ -5062,6 +5087,7 @@
             ['💰','المبيعات المحصلة',D.lines(t => t.col)]
           ].map(x => `<div class="hm-kpi"><div class="hm-kpi-icon">${x[0]}</div><div class="hm-kpi-value">${x[2]}</div><div class="hm-kpi-label">${x[1]}</div></div>`).join('');
           const sections = [
+            ['📒','دفتر اليومية','journal'],['🏢','المكتب ومصاريفه','office'],
             ['🏗️','إدارة المشاريع','projects'],['🧾','المشتريات والمصاريف','purchases'],
             ['📋','يوميات الموقع','site-logs'],['💰','الصندوق والدفعات','workshops'],
             ['👷','العمال والرواتب','payroll'],['🔔','التنبيهات','alerts'],
@@ -5136,7 +5162,8 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      initProjects();
+      APP_THEME.apply();
+    initProjects();
       loadState();
       loadG();
       resetPurchaseForm();
