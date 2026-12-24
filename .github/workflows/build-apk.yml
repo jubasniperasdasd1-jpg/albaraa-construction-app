@@ -61,10 +61,10 @@ jobs:
           if not gradle.exists():
               raise SystemExit("android/app/build.gradle was not generated")
           text = gradle.read_text()
-          if not re.search(r'versionCode\\s+\\d+', text):
+          if not re.search(r'versionCode\s+\d+', text):
               raise SystemExit("Could not locate versionCode in app/build.gradle")
-          text = re.sub(r'versionCode\\s+\\d+', 'versionCode ' + os.environ["BUILD_NUMBER"], text, count=1)
-          text = re.sub(r'versionName\\s+"[^"]+"', 'versionName "1.0.' + os.environ["BUILD_NUMBER"] + '"', text, count=1)
+          text = re.sub(r'versionCode\s+\d+', 'versionCode ' + os.environ["BUILD_NUMBER"], text, count=1)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.' + os.environ["BUILD_NUMBER"] + '"', text, count=1)
           gradle.write_text(text)
           print("Android versionCode:", os.environ["BUILD_NUMBER"])
           PY
