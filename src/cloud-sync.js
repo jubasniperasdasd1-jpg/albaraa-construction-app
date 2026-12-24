@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const CONFIG_KEY = 'albaraa_supabase_config_v1';
+  const META_KEY = 'albaraa_cloud_sync_meta_v1';
   const $ = id => document.getElementById(id);
   let client = null, user = null, organizationId = null, revision = 0;
   let remoteUpdatedAt = null, armed = false, busy = false, timer = null;
@@ -16,6 +17,31 @@
   function config() {
     try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null'); }
     catch (_) { return null; }
+  }
+  function syncMeta() {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); }
+    catch (_) { return null; }
+  }
+  function saveSyncMeta(payload) {
+    try {
+      localStorage.setItem(META_KEY, JSON.stringify({
+        organizationId,
+        revision,
+        fingerprint: fingerprint(payload)
+      }));
+    } catch (_) {}
+  }
+  async function fingerprint(payload) {
+    const raw = JSON.stringify(payload);
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (_) {}
+    let hash = 2166136261;
+    for (let i = 0; i < raw.length; i++) { hash ^= raw.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return 'fnv-' + (hash >>> 0).toString(16);
   }
   function setStatus(message, kind) {
     statusText = message;
@@ -124,7 +150,20 @@
     } else {
       revision = Number(result.data.revision) || 0;
       remoteUpdatedAt = result.data.updated_at;
-      setStatus('الحساب متصل. توجد نسخة محفوظة على السحابة. اختر الاستعادة على هذا الجهاز أو الرفع اليدوي بعد مراجعة البيانات.', 'ok');
+      const meta = syncMeta();
+      if (meta && meta.organizationId === organizationId && Number(meta.revision) === revision) {
+        armed = true;
+        const localPayload = window.AlBaraaAppBridge.exportBackup();
+        if (meta.fingerprint !== await fingerprint(localPayload)) {
+          setStatus('تم العثور على تعديلات محلية لم تُرفع بعد. ستتم مزامنتها تلقائياً مع الحفاظ على رقم النسخة.', 'warn');
+          scheduleSync();
+        } else {
+          setStatus('الحساب متصل وهذا الجهاز متزامن مع السحابة.', 'ok');
+        }
+      } else {
+        armed = false;
+        setStatus('توجد نسخة سحابية محفوظة، لكن رقمها يختلف عن آخر نسخة معروفة على هذا الجهاز. اختر الاستعادة أو الرفع اليدوي بعد مراجعة البيانات.', 'warn');
+      }
     }
   }
   async function saveConfig() {
@@ -190,7 +229,7 @@
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!row || !row.revision) throw new Error('لم يؤكد الخادم حفظ النسخة. أعد تحديث الحالة قبل أي محاولة أخرى.');
       revision = Number(row.revision); remoteUpdatedAt = row.updated_at || new Date().toISOString();
-      armed = true;
+      armed = true; saveSyncMeta(payload);
       setStatus('تم رفع بيانات التطبيق كاملة بنجاح. المزامنة التلقائية مفعّلة لهذا الجهاز.', 'ok');
     } catch (e) {
       if (/SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message))) {
@@ -222,7 +261,7 @@
       if (!restored) throw new Error('تعذّرت استعادة النسخة إلى التخزين المحلي؛ لم نعتمد رقم النسخة السحابية على هذا الجهاز.');
       revision = Number(result.data.revision) || 0;
       remoteUpdatedAt = result.data.updated_at;
-      armed = true;
+      armed = true; saveSyncMeta(payload);
       setStatus('تمت استعادة النسخة السحابية. هذا الجهاز أصبح متزامناً مع النسخة رقم ' + revision + '.', 'ok');
     } catch (e) { setStatus(friendly(e), 'error'); }
     finally { busy = false; }
@@ -241,10 +280,12 @@
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!row || !row.revision) throw new Error('لم يؤكد الخادم حفظ التغييرات.');
       revision = Number(row.revision); remoteUpdatedAt = row.updated_at || new Date().toISOString();
+      saveSyncMeta(payload);
       setStatus('تمت مزامنة آخر التعديلات تلقائياً مع السحابة.', 'ok');
     } catch (e) {
-      armed = false;
-      if (/SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message))) {
+      const conflict = /SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message));
+      armed = !conflict;
+      if (conflict) {
         try { await refresh(); } catch (_) {}
       }
       setStatus(friendly(e), 'error');
