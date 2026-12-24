@@ -18,6 +18,15 @@
     try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null'); }
     catch (_) { return null; }
   }
+  function isPublicKey(key) {
+    if (key.startsWith('sb_publishable_')) return true;
+    if (!key.startsWith('eyJ')) return false;
+    try {
+      const part = key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '=')));
+      return payload.role === 'anon';
+    } catch (_) { return false; }
+  }
   function syncMeta() {
     try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); }
     catch (_) { return null; }
@@ -169,8 +178,8 @@
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) {
       setStatus('رابط المشروع غير صالح. استخدم عنوان مشروع Supabase الرسمي بصيغة https://…supabase.co.', 'error'); return;
     }
-    if (!key || /service_role|secret/i.test(key) || !(key.startsWith('sb_publishable_') || key.startsWith('eyJ'))) {
-      setStatus('المفتاح غير مقبول. استخدم Publishable key أو anon public key فقط، ولا تستخدم service_role.', 'error'); return;
+    if (!key || /service_role|secret/i.test(key) || !isPublicKey(key)) {
+      setStatus('المفتاح غير مقبول. استخدم Publishable key أو anon public key فقط، ولا تستخدم service_role أو Secret key.', 'error'); return;
     }
     localStorage.setItem(CONFIG_KEY, JSON.stringify({ url, key }));
     client = null; user = null; organizationId = null; armed = false; revision = 0;
