@@ -322,6 +322,13 @@
     } catch (e) { setStatus(friendly(e), 'error'); }
   }
   window.AlBaraaCloud = { render, saveConfig, signIn, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
-  window.addEventListener('online', scheduleSync);
+  window.addEventListener('online', () => {
+    if (user && organizationId) {
+      if (armed) scheduleSync();
+      else refresh().catch(e => setStatus(friendly(e), 'error'));
+    } else if (config()) {
+      bootstrap().catch(e => setStatus(friendly(e), 'error'));
+    }
+  });
   window.addEventListener('DOMContentLoaded', init);
 })();
