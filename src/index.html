@@ -352,6 +352,17 @@
     #tab-settings details > summary::-webkit-details-marker {display:none}
     #tab-settings details > summary:after {content:'‹';font-size:1.5rem;color:#7b8490}
     #tab-settings details[open] > summary:after {content:'⌄'}
+    #tab-settings details[open] {
+      position:fixed !important; inset:0 !important; z-index:90 !important; overflow-y:auto !important;
+      width:100% !important; height:100dvh !important; margin:0 !important; border:0 !important;
+      border-radius:0 !important; padding: max(14px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)) !important;
+      background:#f5f6f8 !important; box-shadow:none !important;
+    }
+    #tab-settings details[open] > summary {
+      position:sticky; top:0; z-index:2; background:#f5f6f8; padding:12px 0 16px !important;
+      border-bottom:1px solid #e5e7eb; margin-bottom:12px;
+    }
+    #tab-settings details[open] > summary:before {content:'‹ رجوع';color:#2563a6;font-size:.82rem;font-weight:800;white-space:nowrap}
     #tab-settings details > div {border-top:1px solid #eef0f2;padding:14px 0 16px !important}
     #tab-settings .text-amber-300, #tab-settings .text-sky-300, #tab-settings .text-emerald-400 {color:#315f91 !important}
     #tab-settings .bg-slate-900, #tab-settings .bg-slate-950, #tab-settings .bg-slate-800 {background:#f7f8fa !important;color:#303640 !important}
