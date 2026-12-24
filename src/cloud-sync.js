@@ -265,9 +265,14 @@
   }
   async function pushQueued() {
     if (!armed || !user || !organizationId || busy) return;
+    busy = true;
+    let committed = false;
     try {
       const c = makeClient();
       const payload = window.AlBaraaAppBridge.exportBackup();
+      const currentMeta = syncMeta();
+      if (currentMeta && currentMeta.organizationId === organizationId &&
+          currentMeta.fingerprint === await fingerprint(payload)) return;
       const result = await c.rpc('save_app_snapshot', {
         p_organization_id: organizationId,
         p_payload: payload,
@@ -278,6 +283,7 @@
       if (!row || !row.revision) throw new Error('لم يؤكد الخادم حفظ التغييرات.');
       revision = Number(row.revision); remoteUpdatedAt = row.updated_at || new Date().toISOString();
       await saveSyncMeta(payload);
+      committed = true;
       setStatus('تمت مزامنة آخر التعديلات تلقائياً مع السحابة.', 'ok');
     } catch (e) {
       const conflict = /SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message));
@@ -286,6 +292,15 @@
         try { await refresh(); } catch (_) {}
       }
       setStatus(friendly(e), 'error');
+    } finally {
+      busy = false;
+      if (committed && armed) {
+        try {
+          const latest = window.AlBaraaAppBridge.exportBackup();
+          const meta = syncMeta();
+          if (!meta || meta.fingerprint !== await fingerprint(latest)) scheduleSync();
+        } catch (_) {}
+      }
     }
   }
   function scheduleSync() {
