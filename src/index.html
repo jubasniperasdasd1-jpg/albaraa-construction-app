@@ -311,7 +311,7 @@
         </div>
       </div>
 
-      <button id="btn-main-menu" type="button" onclick="toggleMainMenu()" aria-expanded="false" aria-controls="main-navigation" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 font-bold text-sm shadow-md flex items-center gap-2" title="القائمة الرئيسية">
+      <button id="btn-main-menu" type="button" onclick="toggleMainMenu()" aria-expanded="false" aria-haspopup="true" aria-controls="main-navigation" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 font-bold text-sm shadow-md flex items-center gap-2" title="القائمة الرئيسية">
         <span aria-hidden="true">☰</span><span class="hidden sm:inline">القائمة</span>
       </button>
 
@@ -1475,6 +1475,23 @@
       const menu = document.getElementById('main-navigation');
       const button = document.getElementById('btn-main-menu');
       if (!menu || !button) return false;
+
+      // Bind dismissal handlers once: close on outside tap or Escape.
+      if (!window.__albaraaMenuDismissBound) {
+        window.__albaraaMenuDismissBound = true;
+        document.addEventListener('pointerdown', function(event) {
+          const currentMenu = document.getElementById('main-navigation');
+          const currentButton = document.getElementById('btn-main-menu');
+          if (!currentMenu || !currentButton || currentMenu.classList.contains('hidden')) return;
+          if (!currentMenu.contains(event.target) && !currentButton.contains(event.target)) {
+            toggleMainMenu(false);
+          }
+        });
+        document.addEventListener('keydown', function(event) {
+          if (event.key === 'Escape') toggleMainMenu(false);
+        });
+      }
+
       const shouldOpen = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
       menu.classList.toggle('hidden', !shouldOpen);
       button.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
