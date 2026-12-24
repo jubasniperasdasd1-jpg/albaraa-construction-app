@@ -890,6 +890,11 @@
             </div>
           </div>
 
+          <!-- المزامنة السحابية -->
+          <div class="pt-4 border-t border-slate-800 space-y-3">
+            <div id="cloud-sync-panel"></div>
+          </div>
+
           <!-- النسخ الاحتياطي والاستيراد -->
           <div class="pt-4 border-t border-slate-800 space-y-3">
             <h3 class="text-sm font-extrabold text-white">النسخ الاحتياطي وإدارة البيانات</h3>
@@ -1199,6 +1204,12 @@
        1. الثوابت والتعريفات الأساسية (مطابقة لمخططات مكتب البراء للمقاولات)
        ========================================================================= */
 
+    function notifyCloudChange() {
+      if (window.AlBaraaCloud && typeof window.AlBaraaCloud.scheduleSync === 'function') {
+        window.AlBaraaCloud.scheduleSync();
+      }
+    }
+
     const STORAGE_KEY = 'albaraa_contractor_erp_v1';
     const PJ_INDEX = 'albaraa_projects_v1', GLOBAL_KEY = 'albaraa_global_v1';
     let projIndex = { active: 'p1', list: [{ id: 'p1', name: '' }] };
@@ -1398,6 +1409,7 @@
     function saveState() {
       try {
         localStorage.setItem(projKey(projIndex.active), JSON.stringify(state));
+        notifyCloudChange();
         const it = projIndex.list.find(p => p.id === projIndex.active);
         if (it && state.settings && it.name !== state.settings.projectName) { it.name = state.settings.projectName; saveIndex(); }
       } catch (e) {
@@ -4215,8 +4227,8 @@
 
     /* ===== المحاضر (كل محضر له بياناته ونفس الواجهة) + بيانات الورشات المشتركة ===== */
     const G = { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0 };
-    function saveIndex() { try { localStorage.setItem(PJ_INDEX, JSON.stringify(projIndex)); } catch (e) { } }
-    function saveG() { try { localStorage.setItem(GLOBAL_KEY, JSON.stringify(G)); } catch (e) { showToast('تعذّر حفظ بيانات الورشات!', 'error'); } }
+    function saveIndex() { try { localStorage.setItem(PJ_INDEX, JSON.stringify(projIndex)); notifyCloudChange(); } catch (e) { showToast('تعذّر حفظ فهرس المحاضر!', 'error'); } }
+    function saveG() { try { localStorage.setItem(GLOBAL_KEY, JSON.stringify(G)); notifyCloudChange(); } catch (e) { showToast('تعذّر حفظ بيانات الورشات!', 'error'); } }
     function initProjects() {
       try {
         const raw = localStorage.getItem(PJ_INDEX);
@@ -4284,18 +4296,37 @@
       return all;
     }
     function restoreFullBackup(b) {
+      const previous = new Map();
+      const remember = key => { if (!previous.has(key)) previous.set(key, localStorage.getItem(key)); };
       try {
-        const ids = Object.keys(b.projects || {}).filter(id => b.projects[id]);
-        if (!ids.length) throw new Error('empty');
+        if (!b || b.v !== 2 || !b.projects || typeof b.projects !== 'object' || Array.isArray(b.projects)) throw new Error('invalid');
+        const ids = Object.keys(b.projects);
+        if (!ids.length || !ids.every(id => {
+          const p = b.projects[id];
+          return p && typeof p === 'object' && Array.isArray(p.units) && Array.isArray(p.stages) && Array.isArray(p.purchases);
+        })) throw new Error('invalid-projects');
+        const nextIndex = (b.index && Array.isArray(b.index.list) && b.index.list.length)
+          ? JSON.parse(JSON.stringify(b.index))
+          : { active: ids[0], list: ids.map(id => ({ id, name: (b.projects[id].settings && b.projects[id].settings.projectName) || id })) };
+        if (!nextIndex.list.some(p => p.id === nextIndex.active)) nextIndex.active = nextIndex.list[0].id;
+        ids.forEach(id => remember(projKey(id)));
+        remember(PJ_INDEX); remember(GLOBAL_KEY);
         ids.forEach(id => localStorage.setItem(projKey(id), JSON.stringify(b.projects[id])));
-        projIndex = (b.index && Array.isArray(b.index.list) && b.index.list.length) ? b.index : { active: ids[0], list: ids.map(id => ({ id, name: (b.projects[id].settings && b.projects[id].settings.projectName) || id })) };
-        if (!projIndex.list.some(p => p.id === projIndex.active)) projIndex.active = projIndex.list[0].id;
-        saveIndex();
+        projIndex = nextIndex;
+        localStorage.setItem(PJ_INDEX, JSON.stringify(projIndex));
         Object.assign(G, { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0 }, b.global || {});
-        saveG();
+        localStorage.setItem(GLOBAL_KEY, JSON.stringify(G));
         state = createEmptyState(); loadState(); renderAll();
         showToast('تم استيراد النسخة الكاملة (كل المحاضر) ✓', 'success');
-      } catch (e) { showToast('تعذّر استيراد النسخة الكاملة!', 'error'); }
+        return true;
+      } catch (e) {
+        for (const [key, value] of previous.entries()) {
+          try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (_) {}
+        }
+        try { initProjects(); state = createEmptyState(); loadState(); loadG(); renderAll(); } catch (_) {}
+        showToast('تعذّر استيراد النسخة الكاملة؛ تمت محاولة إعادة البيانات السابقة دون استبدالها.', 'error');
+        return false;
+      }
     }
     const PJ = (() => {
       const g = id => document.getElementById(id);
@@ -4985,6 +5016,15 @@
       switchMainTab('home');
     });
   </script>
+  <script>
+    // جسر محدود بين منطق التطبيق المحلي وخدمة المزامنة السحابية.
+    window.AlBaraaAppBridge = {
+      exportBackup: () => buildFullBackup(),
+      importBackup: payload => restoreFullBackup(payload)
+    };
+  </script>
+  <script src="vendor/supabase.js"></script>
+  <script src="cloud-sync.js"></script>
 <script>
 /* قفل التطبيق بكلمة سر (تُخزَّن مشفّرة SHA-256 مع salt على الجهاز، ولا تدخل في النسخ الاحتياطية) */
 const LOCK = (function () {
