@@ -124,7 +124,6 @@
     } else {
       revision = Number(result.data.revision) || 0;
       remoteUpdatedAt = result.data.updated_at;
-      armed = false;
       setStatus('الحساب متصل. توجد نسخة محفوظة على السحابة. اختر الاستعادة على هذا الجهاز أو الرفع اليدوي بعد مراجعة البيانات.', 'ok');
     }
   }
@@ -219,7 +218,8 @@
       if (!payload || payload.v !== 2 || !payload.projects || typeof payload.projects !== 'object' || !Object.keys(payload.projects).length) {
         throw new Error('النسخة السحابية لا تجتاز فحص البنية؛ لم تتغير بيانات الجهاز.');
       }
-      window.AlBaraaAppBridge.importBackup(payload);
+      const restored = window.AlBaraaAppBridge.importBackup(payload);
+      if (!restored) throw new Error('تعذّرت استعادة النسخة إلى التخزين المحلي؛ لم نعتمد رقم النسخة السحابية على هذا الجهاز.');
       revision = Number(result.data.revision) || 0;
       remoteUpdatedAt = result.data.updated_at;
       armed = true;
@@ -269,5 +269,6 @@
     } catch (e) { setStatus(friendly(e), 'error'); }
   }
   window.AlBaraaCloud = { render, saveConfig, signIn, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
+  window.addEventListener('online', scheduleSync);
   window.addEventListener('DOMContentLoaded', init);
 })();
