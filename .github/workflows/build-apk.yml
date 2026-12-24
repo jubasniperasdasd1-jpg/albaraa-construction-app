@@ -159,7 +159,20 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Check whether this commit is still the branch head
+        id: branch_head
+        run: |
+          git fetch origin ${{ github.ref_name }} --depth=1
+          HEAD_SHA=$(git rev-parse FETCH_HEAD)
+          if [ "$HEAD_SHA" = "${{ github.sha }}" ]; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping release publication for an outdated workflow run."
+          fi
+
       - name: Publish APK release for in-app updates
+        if: steps.branch_head.outputs.is_latest == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
