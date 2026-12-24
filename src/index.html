@@ -3227,7 +3227,18 @@
     }
 
     function inspectLocalData() {
-      const backup = buildFullBackup();
+      let backup;
+      try {
+        backup = buildFullBackup();
+      } catch (err) {
+        const root = document.getElementById('local-data-audit');
+        if (root) {
+          root.innerHTML = '<div class="rounded-xl border border-rose-700/60 bg-rose-950/30 p-3 text-xs font-bold text-rose-300">تعذّر فحص البيانات بأمان: ' + escapeHTML(err.message || 'خطأ غير معروف') + '. لم يتم إنشاء نسخة احتياطية ناقصة.</div>';
+          root.classList.remove('hidden');
+        }
+        showToast('تعذّر فحص البيانات؛ راجع سلامة التخزين قبل المتابعة.', 'error');
+        return;
+      }
       const projects = Object.values(backup.projects || {});
       const count = (value) => Array.isArray(value) ? value.length : 0;
       const totals = {
@@ -3269,8 +3280,14 @@
     }
 
     async function exportBackupJSON() {
-      const ok = await saveFileCompat(`albaraa_backup_${todayISO()}.json`, JSON.stringify(buildFullBackup(), null, 2), 'application/json;charset=utf-8');
-      if (ok) showToast('تم تجهيز النسخة الاحتياطية بنجاح ✓', 'success');
+      try {
+        const backup = buildFullBackup();
+        const ok = await saveFileCompat(`albaraa_backup_${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
+        if (ok) showToast('تم تجهيز النسخة الاحتياطية بنجاح ✓', 'success');
+      } catch (err) {
+        console.error('فشل التحقق من النسخة الاحتياطية:', err);
+        showToast(err.message || 'تعذّر إنشاء نسخة احتياطية سليمة؛ لم يتم تنزيل ملف ناقص.', 'error');
+      }
     }
 
     function importBackupJSON(e) {
@@ -4238,9 +4255,32 @@
       }
     }
     function buildFullBackup() {
+      // تحقق من نجاح حفظ المحضر المفتوح قبل قراءة النسخة؛ saveState يعالج أخطاء التخزين داخلياً.
+      const activeSnapshot = JSON.stringify(state);
       saveState();
+      if (localStorage.getItem(projKey(projIndex.active)) !== activeSnapshot) {
+        throw new Error('لم يتم حفظ آخر التعديلات على المحضر الحالي. تحقق من مساحة التخزين ولا تغلق التطبيق قبل معالجة المشكلة.');
+      }
+      if (!Array.isArray(projIndex.list) || !projIndex.list.length) {
+        throw new Error('فهرس المحاضر فارغ أو غير صالح.');
+      }
       const all = { v: 2, active: projIndex.active, index: projIndex, projects: {}, global: G };
-      projIndex.list.forEach(p => { try { all.projects[p.id] = JSON.parse(localStorage.getItem(projKey(p.id))); } catch (e) { all.projects[p.id] = null; } });
+      for (const p of projIndex.list) {
+        if (!p || !p.id) throw new Error('يوجد محضر بلا معرّف في الفهرس.');
+        let saved;
+        try { saved = localStorage.getItem(projKey(p.id)); } catch (e) {
+          throw new Error('تعذّرت قراءة بيانات المحضر: ' + (p.name || p.id));
+        }
+        if (!saved) throw new Error('بيانات المحضر مفقودة: ' + (p.name || p.id) + '. أوقفنا النسخ كي لا نفقد بياناته.');
+        let project;
+        try { project = JSON.parse(saved); } catch (e) {
+          throw new Error('بيانات المحضر تالفة ولا يمكن قراءتها: ' + (p.name || p.id));
+        }
+        if (!project || !Array.isArray(project.units) || !Array.isArray(project.stages) || !Array.isArray(project.purchases)) {
+          throw new Error('بنية بيانات المحضر غير مكتملة: ' + (p.name || p.id));
+        }
+        all.projects[p.id] = project;
+      }
       return all;
     }
     function restoreFullBackup(b) {
