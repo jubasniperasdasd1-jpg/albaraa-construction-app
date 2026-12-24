@@ -125,7 +125,14 @@ jobs:
 
       - name: Build signed release APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/albaraa-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
+          test -f "$ANDROID_KEYSTORE_PATH" || (echo "Release keystore file is missing" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing keystore password" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing key alias" && exit 1)
           chmod +x gradlew
           ./gradlew assembleRelease
 
