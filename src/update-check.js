@@ -7,7 +7,7 @@
   let releaseAssetUrl = '';
 
   function versionNumber(value) {
-    const m = String(value || '').match(/(?:^|\\.)?(\\d+)$/);
+    const m = String(value || '').match(/(\d+)$/);
     return m ? Number(m[1]) : 0;
   }
 
