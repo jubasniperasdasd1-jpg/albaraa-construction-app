@@ -54,7 +54,7 @@ with check (
 );
 
 revoke all on public.app_snapshots from anon, public;
-grant select, insert, update on public.app_snapshots to authenticated;
+grant select on public.app_snapshots to authenticated;
 
 -- Atomic compare-and-swap: a stale device cannot silently overwrite a newer snapshot.
 create or replace function public.save_app_snapshot(
@@ -64,14 +64,21 @@ create or replace function public.save_app_snapshot(
 )
 returns table (revision bigint, updated_at timestamptz)
 language plpgsql
+security definer
 set search_path = ''
-as $$
+as $
 declare
   v_revision bigint;
   v_updated_at timestamptz;
 begin
   if auth.uid() is null then
     raise exception 'AUTHENTICATION_REQUIRED' using errcode = '28000';
+  end if;
+  if not exists (
+    select 1 from public.organizations o
+    where o.id = p_organization_id and o.owner_id = auth.uid()
+  ) then
+    raise exception 'ORGANIZATION_ACCESS_DENIED' using errcode = '42501';
   end if;
   if jsonb_typeof(p_payload) <> 'object'
      or p_payload->>'v' <> '2'
