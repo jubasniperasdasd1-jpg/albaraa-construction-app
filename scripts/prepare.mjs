@@ -16,6 +16,7 @@ async function fetchTo(url, file) {
 const copyIf = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 copyIf('node_modules/@supabase/supabase-js/dist/umd/supabase.js', path.join(vend, 'supabase.js'));
 copyIf('src/cloud-sync.js', path.join(out, 'cloud-sync.js'));
+copyIf('src/update-check.js', path.join(out, 'update-check.js'));
 
 // 1) Tailwind: لا نسمح بإصدار APK يعتمد على CDN عند انقطاع الإنترنت.
 await fetchTo('https://cdn.tailwindcss.com/3.4.17', 'tailwind.js');
@@ -47,7 +48,7 @@ html = html
 log.push('الخط: محلي');
 
 // تحقق نهائي: لا نكتب نسخة www إن بقيت تبعيات أساسية على CDN.
-const requiredLocal = ['vendor/tailwind.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'vendor/supabase.js', 'cloud-sync.js', 'vendor/cairo/400.css'];
+const requiredLocal = ['vendor/tailwind.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'vendor/supabase.js', 'cloud-sync.js', 'update-check.js', 'vendor/cairo/400.css'];
 for (const asset of requiredLocal) {
   if (!fs.existsSync(path.join(out, asset))) throw new Error(`ملف محلي أساسي مفقود: ${asset}`);
 }
