@@ -22,13 +22,10 @@
     try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); }
     catch (_) { return null; }
   }
-  function saveSyncMeta(payload) {
+  async function saveSyncMeta(payload) {
     try {
-      localStorage.setItem(META_KEY, JSON.stringify({
-        organizationId,
-        revision,
-        fingerprint: fingerprint(payload)
-      }));
+      const digest = await fingerprint(payload);
+      localStorage.setItem(META_KEY, JSON.stringify({ organizationId, revision, fingerprint: digest }));
     } catch (_) {}
   }
   async function fingerprint(payload) {
@@ -229,7 +226,7 @@
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!row || !row.revision) throw new Error('لم يؤكد الخادم حفظ النسخة. أعد تحديث الحالة قبل أي محاولة أخرى.');
       revision = Number(row.revision); remoteUpdatedAt = row.updated_at || new Date().toISOString();
-      armed = true; saveSyncMeta(payload);
+      armed = true; await saveSyncMeta(payload);
       setStatus('تم رفع بيانات التطبيق كاملة بنجاح. المزامنة التلقائية مفعّلة لهذا الجهاز.', 'ok');
     } catch (e) {
       if (/SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message))) {
@@ -280,7 +277,7 @@
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!row || !row.revision) throw new Error('لم يؤكد الخادم حفظ التغييرات.');
       revision = Number(row.revision); remoteUpdatedAt = row.updated_at || new Date().toISOString();
-      saveSyncMeta(payload);
+      await saveSyncMeta(payload);
       setStatus('تمت مزامنة آخر التعديلات تلقائياً مع السحابة.', 'ok');
     } catch (e) {
       const conflict = /SNAPSHOT_REVISION_CONFLICT|40001/i.test(String(e && e.message));
