@@ -801,13 +801,16 @@
     <section id="tab-payroll" class="hidden space-y-4"><div id="payroll-root"></div></section>
 
     <section id="tab-settings" class="hidden space-y-4">
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-amber-500/20">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-amber-500/15 flex items-center justify-center text-2xl">⚙️</div>
+          <div><h2 class="text-lg font-extrabold text-white">إعدادات النظام</h2><p class="text-xs text-slate-400 mt-1">كل ما تحتاجه لإدارة المكتب والبيانات والتطبيق في مكان واحد.</p></div>
+        </div>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <!-- إعدادات المكتب والعملة -->
         <div class="lg:col-span-6 glass-panel rounded-2xl p-4 space-y-4">
-          <h2 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
-            <span>🏢</span>
-            <span>بيانات المكتب والمشروع</span>
-          </h2>
+          <div class="flex items-center gap-2 pb-3 border-b border-slate-700/70"><span class="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center">🏢</span><div><h2 class="text-base font-extrabold text-amber-300">بيانات المكتب والمشروع</h2><p class="text-[11px] text-slate-400 mt-0.5">المعلومات الأساسية والعقد والعملة</p></div></div>
           <form onsubmit="saveOfficeSettings(event)" class="space-y-3 text-xs sm:text-sm">
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">اسم مكتب المقاولات</label>
@@ -881,22 +884,27 @@
             </button>
           </form>
 
-          <!-- كلمة السر -->
-          <div class="pt-4 border-t border-slate-800 space-y-3">
-            <h3 class="text-sm font-extrabold text-white">🔒 الحماية بكلمة سر</h3>
+          <!-- الأمان والحماية -->
+          <details class="group border-t border-slate-800 pt-4">
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">🔒 الأمان والحماية</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+            <div class="pt-3 space-y-3">
+            <h3 class="text-xs text-slate-400">إدارة قفل التطبيق وكلمة المرور</h3>
             <div class="flex flex-wrap gap-2">
               <button onclick="document.getElementById('cp-err').textContent='';['cp-old','cp-new','cp-new2'].forEach(i=>document.getElementById(i).value='');openModal('modal-changepw')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">🔑 تغيير كلمة السر</button>
               <button onclick="LOCK.show()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">🔒 قفل التطبيق الآن</button>
             </div>
-          </div>
+          </details>
 
           <!-- المزامنة السحابية -->
-          <div class="pt-4 border-t border-slate-800 space-y-3">
-            <div id="cloud-sync-panel"></div>
-          </div>
+          <details class="group border-t border-slate-800 pt-4">
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">☁️ المزامنة السحابية</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+            <div id="cloud-sync-panel" class="pt-3"></div>
+          </details>
 
           <!-- النسخ الاحتياطي والاستيراد -->
-          <div class="pt-4 border-t border-slate-800 space-y-3">
+          <details class="group border-t border-slate-800 pt-4">
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">💾 النسخ الاحتياطي وإدارة البيانات</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+            <div class="pt-3 space-y-3">
             <h3 class="text-sm font-extrabold text-white">النسخ الاحتياطي وإدارة البيانات</h3>
             <p class="text-xs text-slate-400">تُحفظ بياناتك تلقائياً على هذا الجهاز، ويمكنك تنزيل نسخة احتياطية آمنة (JSON) ونقلها لأي جهاز آخر.</p>
             <div class="flex flex-wrap gap-2">
@@ -919,6 +927,19 @@
               </button>
             </div>
             <div id="local-data-audit" class="hidden"></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- تحديث التطبيق -->
+        <div class="lg:col-span-12 glass-panel rounded-2xl p-4 space-y-3 border border-sky-500/20">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-xl">🔄</div>
+            <div class="flex-1"><h2 class="text-sm font-extrabold text-sky-300">تحديث التطبيق</h2><p class="text-xs text-slate-400 mt-1">تحقق من أحدث إصدار من مكتب البراء دون التأثير على بياناتك.</p></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.AlbaraaUpdateCheck ? window.AlbaraaUpdateCheck.checkNow(true) : showToast('خدمة التحديث غير متاحة حالياً','warn')" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">🔍 التحقق من وجود تحديث</button>
+            <span id="app-update-status" class="text-xs text-slate-400" aria-live="polite">يتم فحص التحديثات تلقائياً عند فتح التطبيق.</span>
           </div>
         </div>
 
