@@ -5,26 +5,47 @@
   const REPO = 'albaraa-construction-app';
   const API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/releases/latest';
   let releaseAssetUrl = '';
+  let checking = false;
 
   function versionNumber(value) {
-    const m = String(value || '').match(/(\d+)$/);
+    const m = String(value || '').match(/(\\d+)$/);
     return m ? Number(m[1]) : 0;
   }
 
-  function showUpdate(versionName) {
-    if (document.getElementById('albaraa-update-banner')) return;
-    const box = document.createElement('section');
-    box.id = 'albaraa-update-banner';
-    box.dir = 'rtl';
-    box.style.cssText = 'position:fixed;z-index:10050;left:14px;right:14px;bottom:18px;max-width:560px;margin:auto;padding:16px;border:1px solid rgba(245,158,11,.5);border-radius:18px;background:#111c30;color:#f8fafc;box-shadow:0 12px 40px rgba(0,0,0,.4);font-family:Cairo,Tajawal,sans-serif';
-    box.innerHTML = '<div style="font-weight:800;font-size:16px;margin-bottom:5px">يتوفر تحديث جديد لمكتب البراء</div>' +
-      '<div style="font-size:13px;color:#cbd5e1;margin-bottom:12px">الإصدار الجديد: ' + versionName + '</div>' +
-      '<div style="display:flex;gap:8px;align-items:center">' +
-      '<button id="albaraa-update-download" style="flex:1;background:#f59e0b;color:#111827;border:0;border-radius:10px;padding:11px 14px;font-weight:800">تنزيل التحديث</button>' +
-      '<button id="albaraa-update-later" style="background:#334155;color:#f8fafc;border:0;border-radius:10px;padding:11px 14px">لاحقاً</button></div>' +
-      '<div style="font-size:11px;color:#94a3b8;margin-top:9px">بعد التنزيل افتح ملف APK ووافق على تثبيته. لن تُحذف بياناتك عند التحديث المتوافق.</div>';
-    document.body.appendChild(box);
-    document.getElementById('albaraa-update-later').addEventListener('click', () => box.remove());
+  function setStatus(message) {
+    const el = document.getElementById('app-update-status');
+    if (el) el.textContent = message;
+  }
+
+  function showUpdate(versionName, currentVersion) {
+    if (document.getElementById('albaraa-update-overlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'albaraa-update-overlay';
+    overlay.dir = 'rtl';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.78);backdrop-filter:blur(7px);font-family:Cairo,Tajawal,sans-serif';
+    overlay.innerHTML =
+      '<section role="dialog" aria-modal="true" aria-labelledby="albaraa-update-title" style="width:100%;max-width:410px;overflow:hidden;border:1px solid rgba(245,158,11,.38);border-radius:24px;background:linear-gradient(145deg,#17243a,#0f172a 72%);color:#f8fafc;box-shadow:0 24px 80px rgba(0,0,0,.5)">' +
+        '<div style="padding:25px 22px 18px;text-align:center">' +
+          '<div style="width:66px;height:66px;margin:0 auto 15px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.3);font-size:30px">↻</div>' +
+          '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#fbbf24;margin-bottom:7px">مكتب البراء للمقاولات</div>' +
+          '<h2 id="albaraa-update-title" style="font-size:20px;line-height:1.5;font-weight:900;margin:0 0 7px">يتوفر إصدار جديد من التطبيق</h2>' +
+          '<p style="font-size:13px;color:#cbd5e1;margin:0">هناك تحديث جديد جاهز للتنزيل والاستفادة من التحسينات.</p>' +
+          '<div style="margin-top:17px;padding:12px 14px;border:1px solid rgba(148,163,184,.18);border-radius:14px;background:rgba(15,23,42,.65);display:flex;justify-content:space-between;gap:12px;font-size:12px">' +
+            '<span style="color:#94a3b8">الإصدار الحالي</span><strong style="color:#e2e8f0">' + currentVersion + '</strong>' +
+          '</div>' +
+          '<div style="margin-top:8px;padding:12px 14px;border:1px solid rgba(245,158,11,.22);border-radius:14px;background:rgba(245,158,11,.07);display:flex;justify-content:space-between;gap:12px;font-size:12px">' +
+            '<span style="color:#cbd5e1">الإصدار الجديد</span><strong style="color:#fbbf24">' + versionName + '</strong>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:9px;padding:0 22px 22px">' +
+          '<button id="albaraa-update-download" style="flex:1;background:#f59e0b;color:#111827;border:0;border-radius:13px;padding:13px 12px;font-weight:900;font-family:inherit;font-size:13px;cursor:pointer">تنزيل التحديث</button>' +
+          '<button id="albaraa-update-later" style="padding:13px 18px;background:#263449;color:#f8fafc;border:1px solid #475569;border-radius:13px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer">لاحقاً</button>' +
+        '</div>' +
+        '<p style="font-size:10px;color:#94a3b8;text-align:center;margin:-10px 18px 17px">سيتم تثبيت التحديث بموافقتك، ولن تُحذف بياناتك عند التحديث المتوافق.</p>' +
+      '</section>';
+    document.body.appendChild(overlay);
+    document.getElementById('albaraa-update-later').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
     document.getElementById('albaraa-update-download').addEventListener('click', async () => {
       if (!releaseAssetUrl) return;
       const cap = window.Capacitor;
@@ -40,29 +61,50 @@
     });
   }
 
-  async function check() {
+  async function check(manual) {
+    if (checking) return;
+    checking = true;
+    if (manual) setStatus('جارٍ التحقق من أحدث إصدار...');
     try {
       const [versionResponse, releaseResponse] = await Promise.all([
         fetch('app-version.json', { cache: 'no-store' }),
         fetch(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
       ]);
-      if (!versionResponse.ok || !releaseResponse.ok) return;
+      if (!versionResponse.ok || !releaseResponse.ok) {
+        if (manual) setStatus('تعذر الاتصال بخدمة التحديث. حاول لاحقاً.');
+        return;
+      }
       const local = await versionResponse.json();
       const release = await releaseResponse.json();
       const remoteCode = versionNumber(release.tag_name);
       const localCode = Number(local.versionCode || 0);
-      if (!remoteCode || remoteCode <= localCode) return;
+      if (!remoteCode || remoteCode <= localCode) {
+        if (manual) setStatus('تطبيقك محدث إلى آخر إصدار ✓');
+        return;
+      }
       const asset = (release.assets || []).find(x => x.name === 'app-release.apk');
-      if (!asset || !asset.browser_download_url) return;
+      if (!asset || !asset.browser_download_url) {
+        if (manual) setStatus('وُجد إصدار أحدث، لكن ملف التحديث غير متاح حالياً.');
+        return;
+      }
       releaseAssetUrl = asset.browser_download_url;
-      showUpdate(String(release.name || release.tag_name || 'إصدار أحدث').replace(/[<>]/g, ''));
+      setStatus('يتوفر تحديث جديد: ' + String(release.name || release.tag_name || 'إصدار أحدث'));
+      showUpdate(
+        String(release.name || release.tag_name || 'إصدار أحدث').replace(/[<>]/g, ''),
+        String(local.versionName || local.versionCode || 'الحالي').replace(/[<>]/g, '')
+      );
     } catch (e) {
+      if (manual) setStatus('تعذر فحص التحديث بسبب الاتصال. يستمر التطبيق بالعمل بشكل طبيعي.');
       // فشل فحص التحديث لا يؤثر في تشغيل التطبيق أو العمل دون إنترنت.
+    } finally {
+      checking = false;
     }
   }
 
+  window.AlbaraaUpdateCheck = { checkNow: () => check(true) };
+
   document.addEventListener('DOMContentLoaded', () => {
-    const start = () => check();
+    const start = () => check(false);
     if (document.readyState === 'complete') setTimeout(start, 2500);
     else window.addEventListener('load', () => setTimeout(start, 2500), { once: true });
   });
