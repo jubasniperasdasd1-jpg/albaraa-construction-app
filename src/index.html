@@ -5326,7 +5326,7 @@ const LOCK = (function () {
       }
       function supplierInvoice(data) {
         const amount=round(data.amount);
-        if(!(amount>0)||!data.partyId||!data.minuteId)throw new Error('حدد المورد والمحضر والمبلغ قبل تسجيل الفاتورة.');
+        if(!(amount>0)||!data.partyId||(!data.toInventory&&!data.minuteId))throw new Error('حدد المورد والمبلغ والمحضر، أو اختر إدخال المواد إلى المخزون.');
         const stock=!!data.toInventory;
         return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'supplier-invoice',sourceId:data.sourceId,currency:data.currency,
           lines:[
@@ -5337,6 +5337,8 @@ const LOCK = (function () {
       function settle(data) {
         const amount=round(data.amount),type=data.partyType==='supplier'?'supplierPayable':data.partyType==='office'?'officePayable':'contractorPayable';
         if(!(amount>0)||!data.partyId)throw new Error('حدد الحساب والمبلغ قبل تسجيل الدفعة.');
+        const statement=partyStatement(data.partyId,data.currency),outstanding=statement.length?statement[statement.length-1].balance:0;
+        if(amount>round(outstanding)+0.01)throw new Error('قيمة الدفعة أكبر من الرصيد المستحق لهذا الحساب. سجّل السلفة كنوع مستقل.');
         return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'party-settlement',sourceId:data.sourceId,currency:data.currency,
           lines:[
             {account:accounts[type],debit:amount,partyId:data.partyId,partyName:data.partyName,partyType:data.partyType,projectId:data.projectId || '',minuteId:data.minuteId || '',minuteName:data.minuteName || '',memo:data.description},
