@@ -1474,7 +1474,7 @@
         units: buildInitialUnits(),
         workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, plans: [],
         siteLogs: [],
-        cashTransactions: [], journalEntries: [], officeEntries: [], workers: [], workerPayments: [], workerAccruals: [], workerDeductions: [],
+        cashTransactions: [], journalEntries: [], officeEntries: [], accountingEntries: [], workers: [], workerPayments: [], workerAccruals: [], workerDeductions: [],
         materialItems: [], materialMoves: [], warehouses: [{ id: 'main', name: 'المستودع الرئيسي' }, { id: 'site', name: 'مستودع موقع المشروع' }],
         capital: [],
       };
@@ -1562,6 +1562,7 @@
             cashTransactions: Array.isArray(parsed.cashTransactions) ? parsed.cashTransactions : [],
             journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
             officeEntries: Array.isArray(parsed.officeEntries) ? parsed.officeEntries : [],
+            accountingEntries: Array.isArray(parsed.accountingEntries) ? parsed.accountingEntries : [],
             settings: { ...createEmptyState().settings, ...(parsed.settings || {}) },
           };
         }
@@ -4998,6 +4999,374 @@
       function render(){const root=document.getElementById('journal-root');if(!root)return;const all=rows(),inc=all.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0),out=all.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0);root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">📒 دفتر اليومية</h2><p class="text-sm text-slate-500">سجّل الواردات والصادرات والمصاريف مرة واحدة؛ وتُرحّل الحركة إلى الصندوق تلقائياً.</p></div><div class="grid grid-cols-2 gap-3"><div class="glass-panel p-4">الواردات<strong class="block text-xl text-emerald-600">'+money(inc)+'</strong></div><div class="glass-panel p-4">الصادرات<strong class="block text-xl text-rose-600">'+money(out)+'</strong></div></div><form onsubmit="JOURNAL.add(event)" class="glass-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><h3 class="sm:col-span-2 text-lg font-extrabold">إضافة حركة جديدة</h3><label>التاريخ<input id="journal-date" type="date" required value="'+todayISO()+'" class="w-full mt-1 p-3"></label><label>نوع الحركة<select id="journal-type" class="w-full mt-1 p-3"><option value="in">وارد</option><option value="out">صادر / مصروف</option></select></label><label>جهة الحركة<select id="journal-scope" class="w-full mt-1 p-3"><option value="project">المشروع الحالي</option><option value="office">المكتب</option></select></label><label>التصنيف<select id="journal-category" class="w-full mt-1 p-3"><option>مواد ومشتريات</option><option>أجور ورواتب</option><option>نقل ومحروقات</option><option>إيجار</option><option>خدمات وفواتير</option><option>صيانة</option><option>إيرادات أخرى</option><option>أخرى</option></select></label><label>المبلغ<input id="journal-amount" type="number" min="0.01" step="0.01" required class="w-full mt-1 p-3"></label><label class="sm:col-span-2">البيان<input id="journal-description" required maxlength="180" class="w-full mt-1 p-3" placeholder="تفاصيل الحركة"></label><label class="sm:col-span-2">ملاحظات<textarea id="journal-note" maxlength="500" rows="2" class="w-full mt-1 p-3"></textarea></label><button class="sm:col-span-2 rounded-xl bg-blue-700 text-white p-3 font-extrabold">حفظ وترحيل الحركة تلقائياً</button></form><h3 class="text-lg font-extrabold">سجل الحركات</h3>'+table(all.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')))+'</div>';}
       function renderOffice(){const root=document.getElementById('office-root');if(!root)return;const list=rows().filter(x=>x.scope==='office').sort((a,b)=>(b.date||'').localeCompare(a.date||'')),total=list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0);root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">🏢 حساب المكتب</h2><p class="text-sm text-slate-500">المصاريف الإدارية والتشغيلية الخاصة بالمكتب، منفصلة عن المشروع.</p></div><div class="glass-panel p-4">إجمالي مصاريف المكتب<strong class="block text-2xl text-rose-600">'+money(total)+'</strong></div><h3 class="text-lg font-extrabold">حركات المكتب</h3>'+table(list)+'</div>';}
       return {add,remove,render,renderOffice};})();
+    /* ===== محرك الترحيل المحاسبي المزدوج — أساس دفتر اليومية المركزي =====
+       لا ينشئ حركة نقدية تلقائياً؛ كل قيد متوازن، وكل تسوية نقدية قيد مستقل.
+       projectId يربط التكلفة بالمحضر/المشروع، وpartyId يربط ذمم الشخص أو المورد.
+    */
+    const ACCOUNTING = (() => {
+      const entries = () => Array.isArray(state.accountingEntries) ? state.accountingEntries : (state.accountingEntries = []);
+      const round = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+      const accounts = {
+        cash: '1000', inventory: '1200', projectCost: '5100',
+        supplierPayable: '2100', contractorPayable: '2200',
+        officePayable: '2300', officeExpense: '6100',
+        projectIncome: '4100', ownerEquity: '3000'
+      };
+      const labels = {
+        '1000':'الصندوق', '1200':'المخزون', '5100':'تكاليف المحاضر والمشاريع',
+        '2100':'ذمم الموردين', '2200':'ذمم المقاولين والعمال',
+        '2300':'ذمم المكتب', '6100':'مصروفات المكتب',
+        '4100':'إيرادات المشاريع', '3000':'رأس المال'
+      };
+      function validate(entry) {
+        if (!entry || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date || '') || !Array.isArray(entry.lines) || entry.lines.length < 2) throw new Error('بيانات القيد غير مكتملة.');
+        const currency = String(entry.currency || state.settings.currency || 'const KEY='albaraa_app_theme_v1';function apply(){let t='light';try{t=localStorage.getItem(KEY)==='dark'?'dark':'light'}catch(e){}document.body.setAttribute('data-app-theme',t);const b=document.getElementById('app-theme-toggle-btn');if(b)b.textContent=t==='dark'?'☀️ تفعيل الوضع النهاري':'🌙 تفعيل الوضع الليلي';}function toggle(){const t=document.body.getAttribute('data-app-theme')==='dark'?'light':'dark';try{localStorage.setItem(KEY,t)}catch(e){}document.body.setAttribute('data-app-theme',t);apply();}return {apply,toggle};})();
+
+    /* ===== الشاشة الرئيسية (أزرار سريعة + بطاقات أرصدة) + كشف حساب + الحركة اليومية ===== */
+    const HM = (() => {
+      const g = id => document.getElementById(id);
+      const TK = 'albaraa_home_theme';
+      let theme = 'light', lastPrint = null;
+      try { theme = localStorage.getItem(TK) === 'dark' ? 'dark' : 'light'; } catch (e) { }
+      const r2 = n => Math.round((+n + Number.EPSILON) * 100) / 100;
+      const fm = (n, c) => WS.f(n, c);
+      const live = a => (a || []).filter(x => !x.void);
+      const sum = (a, fn) => r2(a.reduce((t, x) => t + fn(x), 0));
+      const inP = x => (x.proj || 'p1') === projIndex.active;
+      const pname = id => { const p = projIndex.list.find(x => x.id === (id || 'p1')); return p && p.name ? p.name : '—'; };
+      const wname = id => { const w = G.workshops.find(x => x.id === id); return w ? w.name : '؟'; };
+      const wcur = id => { const w = G.workshops.find(x => x.id === id); return w ? w.cur : 'USD'; };
+      const M = html => { g('hm-box').innerHTML = `<div class="flex justify-end mb-1"><button onclick="HM.close()" class="text-slate-400 text-lg px-2">✕</button></div>` + html; g('hm-modal').classList.remove('hidden'); };
+      const B = [['دفعة جديدة', 0, 'pay'], ['فاتورة / استحقاق', 0, 'inv'], ['حركة صندوق', 0, 'cash'], ['كشف حساب ورشة', 1, 'stmt'], ['الحركة اليومية', 1, 'daily'], ['سحوبات المدير', 1, 'dir'], ['صرف عملات', 0, 'xfer'], ['المشتريات', 0, 'purchases'], ['المخطط والمبيعات', 0, 'units']];
+      const card = (ic, t, v, tab) => `<button onclick="HM.go('${tab}')" class="hm-card"><div class="hm-ic">${ic}</div><div class="hm-ct">${t}</div>${v}</button>`;
+      const one = (n, c) => `<div class="hm-cv ${n < 0 ? 'n' : 'p'}">${fm(n, c)}</div>`;
+      const two = (fn, bad) => ['USD', 'SYP'].map(c => { const n = fn(c); return `<div class="hm-cv ${n > 0 && bad ? 'n' : n > 0 ? 'p' : 's'}">${fm(n, c)}</div>`; }).join('');
+      function openCash(kind) { switchMainTab('workshops'); WS.mode(kind); window.scrollTo(0, 0); }
+      function stmtHtml(p, scope) {
+        const ok = x => scope === 'all' || (x.proj || 'p1') === scope, ev = [];
+        live(G.winv).filter(i => i.party === p.id && ok(i)).forEach(i => ev.push({ d: i.date, o: 0, t: 'استحقاق' + (i.desc ? ' — ' + i.desc : '') + (i.no ? ' (فاتورة ' + i.no + ')' : ''), dr: i.amount, cr: 0, pj: i.proj, tm: i.time || '' }));
+        live(G.wpay).filter(y => y.party === p.id && ok(y)).forEach(y => ev.push({ d: y.date, o: 1, t: (y.adv ? 'سلفة ' : 'دفعة ') + fm(y.paid, y.box) + (y.rate ? ' بسعر ' + y.rate : '') + (y.note ? ' — ' + y.note : ''), dr: 0, cr: y.eq, pj: y.proj, tm: y.time || '' }));
+        ev.sort((a, b) => (a.d || '').localeCompare(b.d || '') || (a.tm || '').localeCompare(b.tm || '') || a.o - b.o);
+        let run = 0;
+        const rows = ev.map(e => { run = r2(run + e.dr - e.cr); return { ...e, run }; });
+        return { rows, dr: sum(ev, e => e.dr), cr: sum(ev, e => e.cr), bal: run, cur: p.cur };
+      }
+      return {
+        general() {
+          const cur0 = c => (c === '$' || c === '€') ? c : ' ' + c;
+          const fc = (n, c) => { const k = Math.round(+n || 0), t = Math.abs(k).toLocaleString('en-US'); return (c === '$' || c === '€') ? (k < 0 ? '-' : '') + c + t : (k < 0 ? '-' : '') + t + ' ' + c; };
+          const rows = projIndex.list.map(pj => {
+            let d = null;
+            if (pj.id === projIndex.active) d = state;
+            else { try { d = JSON.parse(localStorage.getItem(projKey(pj.id))); } catch (e) { d = null; } }
+            if (!d || !Array.isArray(d.units)) d = { purchases: [], units: [], capital: [], settings: {} };
+            d = { ...d, purchases: d.purchases || [], capital: d.capital || [] };
+            const cur = (d.settings && d.settings.currency) || '$';
+            const fin = computeFinancials(d);
+            const sold = d.units.filter(u => u.sale).length;
+            return { pj, cur, fin, sold, total: d.units.length };
+          });
+          const byCur = {};
+          rows.forEach(r => {
+            const t = byCur[r.cur] = byCur[r.cur] || { exp: 0, con: 0, col: 0, rec: 0 };
+            t.exp += r.fin.totalExpenses; t.con += r.fin.totalContracts; t.col += r.fin.totalCollected; t.rec += r.fin.totalReceivables;
+          });
+          const lines = fn => Object.keys(byCur).map(c => `<div class="hm-cv s">${fc(fn(byCur[c]), c)}</div>`).join('') || '<div class="hm-cv s">0</div>';
+          return { rows, fc, lines, byCur, sold: rows.reduce((t, r) => t + r.sold, 0), total: rows.reduce((t, r) => t + r.total, 0) };
+        },
+        render() {
+          const root = g('hm-root'); if (!root) return;
+          if (generalView) { HM.renderGeneral(root); return; }
+          const debt = c => sum(G.workshops.filter(p => p.cur === c), p => Math.max(WS.bal(p), 0));
+          const dirs = c => sum(live(G.wcash).filter(m => m.kind === 'dir' && m.box === c), m => m.amount);
+          const purch = sum(state.purchases || [], p => +p.total || 0), sold = state.units.filter(u => u.sale).length;
+          const fin = computeFinancials();
+          const kpis = [
+            ['🏢','المشاريع',String(projIndex.list.length)],
+            ['📐','الوحدات',String(state.units.length)],
+            ['🧱','المشتريات',formatMoney(purch)],
+            ['💰','الصندوق',one(WS.box('USD'),'USD') + one(WS.box('SYP'),'SYP')]
+          ].map(x => `<div class="hm-kpi"><div class="hm-kpi-icon">${x[0]}</div><div class="hm-kpi-value">${x[2]}</div><div class="hm-kpi-label">${x[1]}</div></div>`).join('');
+          const sections = [
+            ['📒','دفتر اليومية','journal'],['🏢','المكتب ومصاريفه','office'],
+            ['🏗️','إدارة المشاريع','projects'],['🧾','المشتريات والمصاريف','purchases'],
+            ['📋','يوميات الموقع','site-logs'],['💰','الصندوق والدفعات','workshops'],
+            ['👷','العمال والرواتب','payroll'],['🔔','التنبيهات','alerts'],
+            ['📦','المواد والمستودعات','materials'],['📐','المخططات وتقسيم الوحدات','units'],
+            ['👥','المبيعات وذمم المشترين','sales'],['🏪','الورشات والموردون','parties'],
+            ['📊','التقارير والتحليلات','projects'],['⚙️','الإعدادات والنسخ الاحتياطي','settings']
+          ].map(x => `<button class="hm-section" onclick="HM.go('${x[2]}')"><span>${x[1]}</span><span class="hm-section-icon">${x[0]}</span></button>`).join('');
+          root.innerHTML = `<div class="hm" data-t="light"><div class="hm-top"><div class="hm-pn">مكتب البراء للمقاولات</div></div><div class="hm-kpis">${kpis}</div><h2 class="hm-section-title">أقسام النظام</h2><div class="hm-sections">${sections}</div></div>`;
+        },
+        renderGeneral(root) {
+          const debt = c => sum(G.workshops.filter(p => p.cur === c), p => Math.max(WS.bal(p), 0));
+          const dirs = c => sum(live(G.wcash).filter(m => m.kind === 'dir' && m.box === c), m => m.amount);
+          const D = HM.general();
+          const kpis = [
+            ['🏢','المشاريع',String(D.rows.length)],
+            ['📐','الوحدات',String(D.total)],
+            ['🧱','المشتريات',D.lines(t => t.exp)],
+            ['💰','المبيعات المحصلة',D.lines(t => t.col)]
+          ].map(x => `<div class="hm-kpi"><div class="hm-kpi-icon">${x[0]}</div><div class="hm-kpi-value">${x[2]}</div><div class="hm-kpi-label">${x[1]}</div></div>`).join('');
+          const sections = [
+            ['📒','دفتر اليومية','journal'],['🏢','المكتب ومصاريفه','office'],
+            ['🏗️','إدارة المشاريع','projects'],['🧾','المشتريات والمصاريف','purchases'],
+            ['📋','يوميات الموقع','site-logs'],['💰','الصندوق والدفعات','workshops'],
+            ['👷','العمال والرواتب','payroll'],['🔔','التنبيهات','alerts'],
+            ['📦','المواد والمستودعات','materials'],['📐','المخططات وتقسيم الوحدات','units'],
+            ['👥','المبيعات وذمم المشترين','sales'],['🏪','الورشات والموردون','parties'],
+            ['📊','التقارير والتحليلات','projects'],['⚙️','الإعدادات والنسخ الاحتياطي','settings']
+          ].map(x => `<button class="hm-section" onclick="HM.go('${x[2]}')"><span>${x[1]}</span><span class="hm-section-icon">${x[0]}</span></button>`).join('');
+          const list = D.rows.map(r => `<button onclick="PJ.go('${r.pj.id}')" class="hm-section" style="width:100%"><span>${escapeHTML(r.pj.name || 'مشروع بدون اسم')}</span><span class="hm-section-icon">🏢</span></button>`).join('');
+          root.innerHTML = `<div class="hm" data-t="light"><div class="hm-top"><div class="hm-pn">لوحة المشاريع</div></div><div class="hm-kpis">${kpis}</div><h2 class="hm-section-title">أقسام النظام</h2><div class="hm-sections">${sections}</div><h2 class="hm-section-title" style="margin-top:24px">المشاريع</h2><div style="display:grid;gap:9px">${list}</div></div>`;
+        },
+        toggle() { theme = theme === 'light' ? 'dark' : 'light'; try { localStorage.setItem(TK, theme); } catch (e) { } HM.render(); },
+        go(tab) { switchMainTab(tab); window.scrollTo(0, 0); },
+        act(k) {
+          if (k === 'pay' || k === 'inv') { switchMainTab('workshops'); WS.mode(k); window.scrollTo(0, 0); }
+          else if (k === 'cash') openCash('in');
+          else if (k === 'dir') openCash('dir');
+          else if (k === 'xfer') openCash('xfer');
+          else if (k === 'stmt') HM.stmt();
+          else if (k === 'daily') HM.daily();
+          else { switchMainTab(k); window.scrollTo(0, 0); }
+        },
+        close() { g('hm-modal').classList.add('hidden'); },
+        stmt(pid) {
+          if (!G.workshops.length) return showToast('أضف ورشة أولًا من تبويب الورشات', 'warn');
+          M(`<h2 class="text-base font-extrabold text-amber-300 mb-3">📄 كشف حساب ورشة</h2><div class="grid grid-cols-2 gap-2"><select id="hs-p" onchange="HM.showStmt()" class="hm-inp">${G.workshops.map(p => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('')}</select><select id="hs-s" onchange="HM.showStmt()" class="hm-inp"><option value="all">كل المحاضر</option>${projIndex.list.map(pj => `<option value="${pj.id}">${escapeHTML(pj.name || 'بدون اسم')}</option>`).join('')}</select></div><div id="hs-out" class="mt-3"></div>`);
+          if (pid && g('hs-p')) g('hs-p').value = pid;
+          HM.showStmt();
+        },
+        showStmt() {
+          const p = G.workshops.find(x => x.id === g('hs-p').value); if (!p) return;
+          const scope = g('hs-s').value, s = stmtHtml(p, scope);
+          const scopeTxt = scope === 'all' ? 'كل المحاضر' : pname(scope);
+          const tr = s.rows.map(e => `<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:4px">${e.d}${e.tm ? '<div style="color:#64748b;font-size:11px">' + fmtTime(e.tm) + '</div>' : ''}</td><td style="padding:4px">${escapeHTML(e.t)}<div style="color:#64748b;font-size:11px">${escapeHTML(pname(e.pj))}</div></td><td style="padding:4px">${e.dr ? fm(e.dr, s.cur) : ''}</td><td style="padding:4px">${e.cr ? fm(e.cr, s.cur) : ''}</td><td style="padding:4px;font-weight:700">${fm(e.run, s.cur)}</td></tr>`).join('');
+          const table = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#e2e8f0"><th style="padding:4px">التاريخ</th><th style="padding:4px">البيان</th><th style="padding:4px">استحقاق</th><th style="padding:4px">مدفوع</th><th style="padding:4px">المتبقي</th></tr></thead><tbody>${tr || '<tr><td colspan="5" style="padding:8px">لا توجد حركات</td></tr>'}</tbody><tfoot><tr style="background:#f1f5f9;font-weight:800"><td colspan="2" style="padding:4px">الإجمالي</td><td style="padding:4px">${fm(s.dr, s.cur)}</td><td style="padding:4px">${fm(s.cr, s.cur)}</td><td style="padding:4px">${fm(s.bal, s.cur)}</td></tr></tfoot></table>`;
+          const head = `<div dir="rtl" style="font-family:Cairo,sans-serif;color:#0f172a"><h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">كشف حساب: ${escapeHTML(p.name)}</h3><div style="font-size:12px;color:#475569;margin-bottom:8px">النطاق: ${escapeHTML(scopeTxt)} · الأرقام بعملة الاتفاق · بتاريخ ${todayISO()}</div>`;
+          lastPrint = { html: head + table + '</div>', name: `كشف_حساب_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${todayISO()}.pdf` };
+          g('hs-out').innerHTML = `<div style="background:#fff;border-radius:12px;padding:10px;overflow-x:auto">${head + table}</div></div><button onclick="HM.pdf()" class="w-full mt-3 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold">📄 تصدير PDF</button>`;
+        },
+        daily() {
+          M(`<h2 class="text-base font-extrabold text-amber-300 mb-3">📅 الحركة اليومية</h2><input id="hd-d" type="date" value="${todayISO()}" onchange="HM.showDaily()" class="hm-inp"><div id="hd-out" class="mt-3"></div>`);
+          HM.showDaily();
+        },
+        showDaily() {
+          const d = g('hd-d').value; if (!d) return;
+          const inv = live(G.winv).filter(x => x.date === d), pay = live(G.wpay).filter(x => x.date === d), cash = live(G.wcash).filter(x => x.date === d);
+          const tp = x => x.time ? '🕒 ' + fmtTime(x.time) + ' · ' : '';
+          const byT = (x, y) => (x.time || '').localeCompare(y.time || '');
+          const li = (t, sub) => `<div style="padding:5px 0;border-bottom:1px solid #cbd5e1;font-size:12px">${t}<div style="color:#64748b;font-size:11px">${sub}</div></div>`;
+          const rows = [
+            ...inv.slice().sort(byT).map(x => li(`🧾 ${escapeHTML(wname(x.party))} — استحقاق <b>${fm(x.amount, wcur(x.party))}</b>`, tp(x) + escapeHTML(pname(x.proj)) + (x.desc ? ' · ' + escapeHTML(x.desc) : ''))),
+            ...pay.slice().sort(byT).map(x => li(`${x.adv ? '🤝' : '💵'} ${escapeHTML(wname(x.party))} — ${x.adv ? 'سلفة' : 'دفع'} <b>${fm(x.paid, x.box)}</b>`, tp(x) + escapeHTML(pname(x.proj)) + (x.rate ? ' · سعر ' + x.rate + ' · يعادل ' + fm(x.eq, wcur(x.party)) : ''))),
+            ...cash.slice().sort(byT).map(x => li(`${x.kind === 'in' ? '⬇️ إيداع' : x.kind === 'dir' ? '👤 سحب المدير' : '🔄 تحويل صرف'} <b>${fm(x.amount, x.box)}</b>${x.kind === 'xfer' ? ' ← ' + fm(x.toAmt, x.to) : ''}`, tp(x) + escapeHTML(x.note || ''))),
+          ].join('');
+          const tot = ['USD', 'SYP'].map(c => `<div style="font-size:12px"><b>${c === 'USD' ? 'الدولار' : 'الليرة'}:</b> مدفوع للورشات ${fm(sum(pay.filter(x => x.box === c), x => x.paid), c)} · سحب المدير ${fm(sum(cash.filter(x => x.kind === 'dir' && x.box === c), x => x.amount), c)} · إيداع ${fm(sum(cash.filter(x => x.kind === 'in' && x.box === c), x => x.amount), c)}</div>`).join('');
+          const html = `<div dir="rtl" style="font-family:Cairo,sans-serif;color:#0f172a"><h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">الحركة اليومية — ${d}</h3><div style="margin:6px 0">${tot}</div>${rows || '<div style="padding:8px">لا توجد حركات في هذا اليوم</div>'}<div style="font-size:11px;color:#64748b;margin-top:6px">يشمل حركات الورشات والصندوقين فقط (لا تشمل تبويب المشتريات القديم).</div></div>`;
+          lastPrint = { html, name: `الحركة_اليومية_${d}.pdf` };
+          g('hd-out').innerHTML = `<div style="background:#fff;border-radius:12px;padding:10px">${html}</div><button onclick="HM.pdf()" class="w-full mt-3 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold">📄 تصدير PDF</button>`;
+        },
+        pdf() {
+          if (!lastPrint) return;
+          g('print-area').innerHTML = lastPrint.html;
+          exportPrintAreaToPDF(lastPrint.name);
+        },
+      };
+    })();
+
+    function renderAll() {
+      PL.sync();
+      populateStageSelect();
+      renderKPIsAndHeader();
+      renderCurrentView();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      APP_THEME.apply();
+    initProjects();
+      loadState();
+      loadG();
+      resetPurchaseForm();
+      renderAll();
+      switchMainTab('home');
+    });
+  </script>
+  <script>
+    // جسر محدود بين منطق التطبيق المحلي وخدمة المزامنة السحابية.
+    window.AlBaraaAppBridge = {
+      exportBackup: () => buildFullBackup(),
+      importBackup: payload => restoreFullBackup(payload)
+    };
+  </script>
+  <script src="vendor/supabase.js"></script>
+  <script src="cloud-sync.js"></script>
+<script src="update-check.js"></script>
+<script>
+/* قفل التطبيق بكلمة سر (تُخزَّن مشفّرة SHA-256 مع salt على الجهاز، ولا تدخل في النسخ الاحتياطية) */
+const LOCK = (function () {
+  const K = 'albaraa_lock_v1';
+  const $ = id => document.getElementById(id);
+  const hex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  async function hash(pw, salt) {
+    const data = new TextEncoder().encode(salt + '|' + pw);
+    if (window.crypto && crypto.subtle) return hex(await crypto.subtle.digest('SHA-256', data));
+    let x = 5381; for (const c of salt + '|' + pw) x = ((x << 5) + x + c.charCodeAt(0)) >>> 0; return 'f' + x;
+  }
+  const rnd = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+  const get = () => { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } };
+  let mode = 'login';
+  function show() {
+    const has = !!get(); mode = has ? 'login' : 'setup';
+    $('lock-screen').classList.remove('hidden'); $('lock-screen').classList.add('flex');
+    $('lock-pw').value = ''; $('lock-pw2').value = ''; $('lock-err').textContent = '';
+    $('lock-pw2').classList.toggle('hidden', has);
+    $('lock-hint').classList.toggle('hidden', has);
+    $('lock-sub').textContent = has ? 'أدخل كلمة السر للمتابعة' : 'أنشئ كلمة سر لحماية بياناتك';
+    $('lock-btn').textContent = has ? 'دخول' : 'حفظ ودخول';
+    setTimeout(() => $('lock-pw').focus(), 50);
+  }
+  function hide() { $('lock-screen').classList.add('hidden'); $('lock-screen').classList.remove('flex'); }
+  async function submit() {
+    const pw = $('lock-pw').value, err = $('lock-err');
+    if (mode === 'setup') {
+      if (pw.length < 4) { err.textContent = 'كلمة السر 4 أحرف على الأقل'; return; }
+      if (pw !== $('lock-pw2').value) { err.textContent = 'كلمتا السر غير متطابقتين'; return; }
+      const salt = rnd();
+      localStorage.setItem(K, JSON.stringify({ salt, hash: await hash(pw, salt) }));
+      hide();
+    } else {
+      const d = get();
+      if (d && await hash(pw, d.salt) === d.hash) hide();
+      else { err.textContent = 'كلمة السر غير صحيحة'; $('lock-pw').value = ''; }
+    }
+  }
+  async function change() {
+    const d = get(), e = $('cp-err'), o = $('cp-old').value, n = $('cp-new').value;
+    if (!d || await hash(o, d.salt) !== d.hash) { e.textContent = 'كلمة السر الحالية غير صحيحة'; return; }
+    if (n.length < 4) { e.textContent = 'الجديدة 4 أحرف على الأقل'; return; }
+    if (n !== $('cp-new2').value) { e.textContent = 'كلمتا السر غير متطابقتين'; return; }
+    const salt = rnd();
+    localStorage.setItem(K, JSON.stringify({ salt, hash: await hash(n, salt) }));
+    closeModal('modal-changepw');
+    if (typeof showToast === 'function') showToast('تم تغيير كلمة السر', 'success');
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    $('lock-btn').onclick = submit;
+    ['lock-pw', 'lock-pw2'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') submit(); }));
+    show();
+    const cap = window.Capacitor;
+    if (cap && cap.Plugins && cap.Plugins.App) cap.Plugins.App.addListener('appStateChange', s => { if (!s.isActive) show(); });
+  });
+  return { show, change };
+})();
+</script>
+<script>
+/* زر الرجوع في أندرويد: يغلق النافذة المفتوحة، ثم يعود للرئيسية، ثم يخرج من التطبيق */
+(function () {
+  const cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !cap.Plugins || !cap.Plugins.App) return;
+  cap.Plugins.App.addListener('backButton', () => {
+    const ls = document.getElementById('lock-screen'); if (ls && !ls.classList.contains('hidden')) { cap.Plugins.App.exitApp(); return; }
+    const modals = [['modal-changepw', () => closeModal('modal-changepw')], ['modal-about', () => closeModal('modal-about')], ['pl-modal', () => PL.close()], ['hm-modal', () => HM.close()], ['pj-modal', () => PJ.close()]];
+    for (const [id, close] of modals) {
+      const m = document.getElementById(id);
+      if (m && !m.classList.contains('hidden')) { close(); return; }
+    }
+    if (activeMainTab !== 'home') { switchMainTab('home'); return; }
+    cap.Plugins.App.exitApp();
+  });
+})();
+</script>
+</body>
+</html>);
+        let debit = 0, credit = 0;
+        entry.lines.forEach(line => {
+          const dr = round(line.debit || 0), cr = round(line.credit || 0);
+          if (!line.account || dr < 0 || cr < 0 || (dr > 0 && cr > 0) || (!dr && !cr)) throw new Error('أحد أطراف القيد غير صحيح.');
+          debit = round(debit + dr); credit = round(credit + cr);
+        });
+        if (Math.abs(debit-credit) > 0.01) throw new Error('القيد غير متوازن: مجموع المدين لا يساوي مجموع الدائن.');
+        if (!(debit > 0)) throw new Error('قيمة القيد يجب أن تكون أكبر من صفر.');
+        return {debit,credit,currency};
+      }
+      function post(entry) {
+        const totals = validate(entry);
+        if (entry.sourceId && entries().some(x => x.source === entry.source && x.sourceId === entry.sourceId && !x.void)) throw new Error('هذه العملية مرحّلة مسبقاً.');
+        const clean = {
+          id: genId('acct'), date: entry.date, description: String(entry.description || '').trim(),
+          reference: String(entry.reference || ''), source: String(entry.source || 'journal'),
+          sourceId: String(entry.sourceId || ''), currency: totals.currency,
+          debitTotal: totals.debit, creditTotal: totals.credit,
+          lines: entry.lines.map(line => ({
+            account: String(line.account), accountName: labels[String(line.account)] || String(line.account),
+            debit: round(line.debit || 0), credit: round(line.credit || 0),
+            partyId: line.partyId ? String(line.partyId) : '',
+            partyName: line.partyName ? String(line.partyName) : '',
+            partyType: line.partyType ? String(line.partyType) : '',
+            projectId: line.projectId ? String(line.projectId) : '',
+            projectName: line.projectName ? String(line.projectName) : '',
+            minuteId: line.minuteId ? String(line.minuteId) : '',
+            minuteName: line.minuteName ? String(line.minuteName) : '',
+            category: String(line.category || ''), memo: String(line.memo || entry.description || '')
+          })),
+          createdAt: Date.now(), void: false
+        };
+        entries().push(clean); saveState(); return clean;
+      }
+      function contractorAccrual(data) {
+        const amount = round(data.amount);
+        if (!(amount > 0) || !data.partyId || !data.minuteId) throw new Error('حدد المقاول والمحضر والمبلغ قبل إثبات الاستحقاق.');
+        return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'contractor-accrual',sourceId:data.sourceId,
+          currency:data.currency,lines:[
+            {account:accounts.projectCost,debit:amount,projectId:data.projectId || projIndex.active,projectName:data.projectName,minuteId:data.minuteId,minuteName:data.minuteName,partyId:data.partyId,partyName:data.partyName,partyType:'contractor',category:data.category || 'أعمال مقاولات',memo:data.description},
+            {account:accounts.contractorPayable,credit:amount,partyId:data.partyId,partyName:data.partyName,partyType:'contractor',projectId:data.projectId || projIndex.active,minuteId:data.minuteId,minuteName:data.minuteName,memo:data.description}
+          ]});
+      }
+      function supplierInvoice(data) {
+        const amount=round(data.amount);
+        if(!(amount>0)||!data.partyId||!data.minuteId)throw new Error('حدد المورد والمحضر والمبلغ قبل تسجيل الفاتورة.');
+        const stock=!!data.toInventory;
+        return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'supplier-invoice',sourceId:data.sourceId,currency:data.currency,
+          lines:[
+            {account:stock?accounts.inventory:accounts.projectCost,debit:amount,projectId:data.projectId || projIndex.active,projectName:data.projectName,minuteId:stock?'':data.minuteId,minuteName:stock?'':data.minuteName,partyId:data.partyId,partyName:data.partyName,partyType:'supplier',category:stock?'شراء مخزون':(data.category || 'مواد ومشتريات'),memo:data.description},
+            {account:accounts.supplierPayable,credit:amount,partyId:data.partyId,partyName:data.partyName,partyType:'supplier',projectId:data.projectId || projIndex.active,minuteId:data.minuteId,minuteName:data.minuteName,memo:data.description}
+          ]});
+      }
+      function settle(data) {
+        const amount=round(data.amount),type=data.partyType==='supplier'?'supplierPayable':data.partyType==='office'?'officePayable':'contractorPayable';
+        if(!(amount>0)||!data.partyId)throw new Error('حدد الحساب والمبلغ قبل تسجيل الدفعة.');
+        return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'party-settlement',sourceId:data.sourceId,currency:data.currency,
+          lines:[
+            {account:accounts[type],debit:amount,partyId:data.partyId,partyName:data.partyName,partyType:data.partyType,projectId:data.projectId || '',minuteId:data.minuteId || '',minuteName:data.minuteName || '',memo:data.description},
+            {account:accounts.cash,credit:amount,projectId:data.projectId || '',minuteId:data.minuteId || '',minuteName:data.minuteName || '',category:'دفعة نقدية',memo:data.description}
+          ]});
+      }
+      function officeExpense(data) {
+        const amount=round(data.amount);if(!(amount>0))throw new Error('أدخل مبلغاً صحيحاً لمصروف المكتب.');
+        const lines=[{account:accounts.officeExpense,debit:amount,category:data.category || 'مصروفات إدارية',memo:data.description}];
+        if(data.partyId)lines.push({account:accounts.officePayable,credit:amount,partyId:data.partyId,partyName:data.partyName,partyType:'office',memo:data.description});
+        else lines.push({account:accounts.cash,credit:amount,category:'صرف من الصندوق',memo:data.description});
+        return post({date:data.date || todayISO(),description:data.description,reference:data.reference,source:'office-expense',sourceId:data.sourceId,currency:data.currency,lines});
+      }
+      function partyStatement(partyId, currency) {
+        const result=[];let balance=0;
+        entries().filter(e=>!e.void&&(!currency||e.currency===currency)).forEach(e=>e.lines.filter(l=>l.partyId===String(partyId)).forEach(l=>{
+          const debit=round(l.debit),credit=round(l.credit);balance=round(balance+credit-debit);
+          result.push({entryId:e.id,date:e.date,description:e.description,memo:l.memo,account:l.account,projectId:l.projectId,minuteId:l.minuteId,minuteName:l.minuteName,debit,credit,balance,currency:e.currency});
+        }));
+        return result.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      }
+      function projectCosts(projectId, minuteId, currency) {
+        return round(entries().filter(e=>!e.void&&(!currency||e.currency===currency)).reduce((sum,e)=>sum+e.lines.filter(l=>l.account===accounts.projectCost&&(!projectId||l.projectId===String(projectId))&&(!minuteId||l.minuteId===String(minuteId))).reduce((n,l)=>n+l.debit-l.credit,0),0));
+      }
+      function totals() {
+        return entries().filter(e=>!e.void).reduce((a,e)=>{a.count++;a.debit=round(a.debit+e.debitTotal);a.credit=round(a.credit+e.creditTotal);return a;},{count:0,debit:0,credit:0});
+      }
+      return {accounts,labels,post,validate,contractorAccrual,supplierInvoice,settle,officeExpense,partyStatement,projectCosts,totals};
+    })();
+
     const APP_THEME=(()=>{const KEY='albaraa_app_theme_v1';function apply(){let t='light';try{t=localStorage.getItem(KEY)==='dark'?'dark':'light'}catch(e){}document.body.setAttribute('data-app-theme',t);const b=document.getElementById('app-theme-toggle-btn');if(b)b.textContent=t==='dark'?'☀️ تفعيل الوضع النهاري':'🌙 تفعيل الوضع الليلي';}function toggle(){const t=document.body.getAttribute('data-app-theme')==='dark'?'light':'dark';try{localStorage.setItem(KEY,t)}catch(e){}document.body.setAttribute('data-app-theme',t);apply();}return {apply,toggle};})();
 
     /* ===== الشاشة الرئيسية (أزرار سريعة + بطاقات أرصدة) + كشف حساب + الحركة اليومية ===== */
