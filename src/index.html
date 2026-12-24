@@ -890,8 +890,9 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <!-- إعدادات المكتب والعملة -->
         <div class="lg:col-span-6 glass-panel rounded-2xl p-4 space-y-4">
-          <div class="flex items-center gap-2 pb-3 border-b border-slate-700/70"><span class="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center">🏢</span><div><h2 class="text-base font-extrabold text-amber-300">بيانات المكتب والمشروع</h2><p class="text-[11px] text-slate-400 mt-0.5">المعلومات الأساسية والعقد والعملة</p></div></div>
-          <form onsubmit="saveOfficeSettings(event)" class="space-y-3 text-xs sm:text-sm">
+          <details class="group">
+            <summary><span>🏢 بيانات المكتب والمشروع</span><span class="text-xs font-normal text-slate-500">الاسم، العقد، العملة ومعلومات المشروع</span></summary>
+            <form onsubmit="saveOfficeSettings(event)" class="space-y-3 text-xs sm:text-sm">
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">اسم مكتب المقاولات</label>
               <input type="text" id="set-office-name" required
@@ -962,7 +963,8 @@
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm transition">
               💾 حفظ الإعدادات
             </button>
-          </form>
+            </form>
+          </details>
 
           <!-- الأمان والحماية -->
           <details class="group border-t border-slate-800 pt-4">
@@ -1013,7 +1015,9 @@
         </div>
 
         <!-- تحديث التطبيق -->
-        <div class="lg:col-span-12 glass-panel rounded-2xl p-4 space-y-3 border border-sky-500/20">
+        <details class="lg:col-span-12 group">
+          <summary><span>🔄 تحديث التطبيق</span><span class="text-xs font-normal text-slate-500">التحقق من وجود إصدار جديد</span></summary>
+          <div class="space-y-3">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-xl">🔄</div>
             <div class="flex-1"><h2 class="text-sm font-extrabold text-sky-300">تحديث التطبيق</h2><p class="text-xs text-slate-400 mt-1">تحقق من أحدث إصدار من مكتب البراء دون التأثير على بياناتك.</p></div>
@@ -1022,17 +1026,14 @@
             <button type="button" onclick="window.AlbaraaUpdateCheck ? window.AlbaraaUpdateCheck.checkNow(true) : showToast('خدمة التحديث غير متاحة حالياً','warn')" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">🔍 التحقق من وجود تحديث</button>
             <span id="app-update-status" class="text-xs text-slate-400" aria-live="polite">يتم فحص التحديثات تلقائياً عند فتح التطبيق.</span>
           </div>
-        </div>
+          </div>
+        </details>
 
         <!-- رأس المال ودفعات الشركاء -->
-        <div class="lg:col-span-6 glass-panel rounded-2xl p-4 space-y-4">
-          <div>
-            <h2 class="text-base font-extrabold text-emerald-400 flex items-center gap-2">
-              <span>🏦</span>
-              <span>رأس المال وتمويل المشروع (الصندوق)</span>
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">أضف رأس المال الابتدائي أو دفعات الشركاء ليظهر رصيد الصندوق النقدي بدقة</p>
-          </div>
+        <details class="lg:col-span-6 group">
+          <summary><span>🏦 رأس المال وتمويل المشروع</span><span class="text-xs font-normal text-slate-500">إضافة ومراجعة دفعات التمويل</span></summary>
+          <div class="space-y-4">
+          <p class="text-xs text-slate-500">أضف رأس المال الابتدائي أو دفعات الشركاء ليظهر رصيد الصندوق النقدي بدقة.</p>
 
           <form onsubmit="handleAddCapital(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
             <input type="date" id="cap-date" required class="sm:col-span-4 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" />
@@ -1047,7 +1048,8 @@
           <div id="capital-list" class="space-y-2 max-h-[340px] overflow-y-auto pl-1">
             <!-- سجل رأس المال -->
           </div>
-        </div>
+          </div>
+        </details>
       </div>
     </section>
   </main>
