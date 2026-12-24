@@ -12,7 +12,7 @@ on:
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -66,6 +66,21 @@ jobs:
           text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.' + os.environ["BUILD_NUMBER"] + '"', text, count=1)
           gradle.write_text(text)
           print("Android versionCode:", os.environ["BUILD_NUMBER"])
+          PY
+
+      - name: Write app version metadata
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          n = int(os.environ["BUILD_NUMBER"])
+          Path("www/app-version.json").write_text(json.dumps({
+              "versionCode": n,
+              "versionName": f"1.0.{n}"
+          }))
+          print(f"App metadata: 1.0.{n}")
           PY
 
       - name: Decode and verify release keystore
@@ -143,3 +158,14 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK release for in-app updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 1.0.${{ github.run_number }}
+          body: |
+            تحديث تطبيق مكتب البراء للمقاولات.
+            رقم البناء: ${{ github.run_number }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: true
