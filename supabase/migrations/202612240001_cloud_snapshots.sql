@@ -66,7 +66,7 @@ returns table (revision bigint, updated_at timestamptz)
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_revision bigint;
   v_updated_at timestamptz;
