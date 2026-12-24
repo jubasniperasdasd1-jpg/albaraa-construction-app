@@ -15,34 +15,42 @@ async function fetchTo(url, file) {
 }
 const copyIf = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 
-// 1) Tailwind (Play CDN: ملف واحد يعمل بدون إنترنت بعد تحميله)
-try {
-  await fetchTo('https://cdn.tailwindcss.com/3.4.17', 'tailwind.js');
-  html = html.replace('https://cdn.tailwindcss.com/3.4.17', 'vendor/tailwind.js');
-  log.push('Tailwind: محلي');
-} catch (e) { log.push('Tailwind: بقي أونلاين (' + e.message + ')'); }
+// 1) Tailwind: لا نسمح بإصدار APK يعتمد على CDN عند انقطاع الإنترنت.
+await fetchTo('https://cdn.tailwindcss.com/3.4.17', 'tailwind.js');
+if (!html.includes('https://cdn.tailwindcss.com/3.4.17')) throw new Error('رابط Tailwind غير موجود في ملف الواجهة.');
+html = html.replace('https://cdn.tailwindcss.com/3.4.17', 'vendor/tailwind.js');
+log.push('Tailwind: محلي');
 
-// 2) مكتبات PDF
-try {
-  copyIf('node_modules/html2canvas/dist/html2canvas.min.js', path.join(vend, 'html2canvas.min.js'));
-  copyIf('node_modules/jspdf/dist/jspdf.umd.min.js', path.join(vend, 'jspdf.umd.min.js'));
-  html = html
-    .replace('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'vendor/html2canvas.min.js')
-    .replace('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'vendor/jspdf.umd.min.js');
-  log.push('PDF: محلي');
-} catch (e) { log.push('PDF: بقي أونلاين (' + e.message + ')'); }
+// 2) مكتبات PDF: موجودة محلياً ضمن dependencies.
+copyIf('node_modules/html2canvas/dist/html2canvas.min.js', path.join(vend, 'html2canvas.min.js'));
+copyIf('node_modules/jspdf/dist/jspdf.umd.min.js', path.join(vend, 'jspdf.umd.min.js'));
+for (const [remote, local] of [
+  ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'vendor/html2canvas.min.js'],
+  ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'vendor/jspdf.umd.min.js'],
+]) {
+  if (!html.includes(remote)) throw new Error(`رابط المكتبة غير موجود في الواجهة: ${remote}`);
+  html = html.replace(remote, local);
+}
+log.push('PDF: محلي');
 
-// 3) خط Cairo
-try {
-  const src = 'node_modules/@fontsource/cairo', dst = path.join(vend, 'cairo');
-  fs.cpSync(path.join(src, 'files'), path.join(dst, 'files'), { recursive: true });
-  const weights = [400, 600, 700, 800, 900];
-  weights.forEach(w => copyIf(path.join(src, `${w}.css`), path.join(dst, `${w}.css`)));
-  html = html
-    .replace(/<link rel="preconnect"[^>]*>\s*/g, '')
-    .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, weights.map(w => `<link rel="stylesheet" href="vendor/cairo/${w}.css">`).join('\n  '));
-  log.push('الخط: محلي');
-} catch (e) { log.push('الخط: بقي أونلاين (' + e.message + ')'); }
+// 3) خط Cairo: لا نترك Google Fonts شرطاً لعرض التطبيق.
+const src = 'node_modules/@fontsource/cairo', dst = path.join(vend, 'cairo');
+fs.cpSync(path.join(src, 'files'), path.join(dst, 'files'), { recursive: true });
+const weights = [400, 600, 700, 800, 900];
+weights.forEach(w => copyIf(path.join(src, `${w}.css`), path.join(dst, `${w}.css`)));
+if (!/href="https:\/\/fonts\.googleapis\.com[^>]*"/.test(html)) throw new Error('رابط Google Fonts غير موجود في الواجهة.');
+html = html
+  .replace(/<link rel="preconnect"[^>]*>\s*/g, '')
+  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, weights.map(w => `<link rel="stylesheet" href="vendor/cairo/${w}.css">`).join('\n  '));
+log.push('الخط: محلي');
 
+// تحقق نهائي: لا نكتب نسخة www إن بقيت تبعيات أساسية على CDN.
+const requiredLocal = ['vendor/tailwind.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'vendor/cairo/400.css'];
+for (const asset of requiredLocal) {
+  if (!fs.existsSync(path.join(out, asset))) throw new Error(`ملف محلي أساسي مفقود: ${asset}`);
+}
+if (/https:\/\/(cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com)/.test(html)) {
+  throw new Error('بقي رابط CDN أساسي في التطبيق؛ أُلغي تجهيز النسخة لتجنب إصدار APK غير مكتمل دون إنترنت.');
+}
 fs.writeFileSync(path.join(out, 'index.html'), html);
 console.log('تم تجهيز www\n - ' + log.join('\n - '));
