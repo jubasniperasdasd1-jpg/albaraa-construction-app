@@ -40,6 +40,21 @@ jobs:
       - name: Prepare web application
         run: npm run prepare:web
 
+      - name: Write app version metadata
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          n = int(os.environ["BUILD_NUMBER"])
+          Path("www/app-version.json").write_text(json.dumps({
+              "versionCode": n,
+              "versionName": f"1.0.{n}"
+          }))
+          print(f"App metadata: 1.0.{n}")
+          PY
+
       - name: Add Android platform if missing
         run: |
           if [ ! -d android ]; then
@@ -66,21 +81,6 @@ jobs:
           text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.' + os.environ["BUILD_NUMBER"] + '"', text, count=1)
           gradle.write_text(text)
           print("Android versionCode:", os.environ["BUILD_NUMBER"])
-          PY
-
-      - name: Write app version metadata
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          n = int(os.environ["BUILD_NUMBER"])
-          Path("www/app-version.json").write_text(json.dumps({
-              "versionCode": n,
-              "versionName": f"1.0.{n}"
-          }))
-          print(f"App metadata: 1.0.{n}")
           PY
 
       - name: Decode and verify release keystore
