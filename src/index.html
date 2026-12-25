@@ -1257,29 +1257,44 @@
   </div>
 
   <!-- شاشة القفل (كلمة السر) -->
-  <div id="lock-screen" class="no-print fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-5" dir="rtl">
-    <div class="w-full max-w-sm max-h-[90vh] overflow-y-auto text-center">
-      <div class="text-5xl mb-3">🔒</div>
-      <h2 class="text-xl font-extrabold text-white" id="lock-title">مكتب البراء للمقاولات</h2>
-      <p class="text-xs text-slate-400 mt-1 mb-5" id="lock-sub">أدخل كلمة السر للمتابعة</p>
-      <input type="password" id="lock-pw" autocomplete="off" placeholder="كلمة السر" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-slate-100 text-center text-lg" />
-      <input type="password" id="lock-pw2" autocomplete="off" placeholder="أعد كتابة كلمة السر" class="hidden w-full mt-2 rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-slate-100 text-center text-lg" />
-      <div id="lock-err" class="text-rose-400 text-xs font-bold mt-2 min-h-[1rem]"></div>
-      <button id="lock-btn" class="w-full mt-3 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">دخول</button>
-      <p id="lock-hint" class="hidden text-[11px] text-amber-300/90 leading-relaxed mt-4">احفظ كلمة السر جيداً: لا يمكن استرجاعها، ونسيانها يعني مسح بيانات التطبيق وفقدان البيانات غير المنسوخة احتياطياً.</p>
-      <div class="mt-6 border-t border-slate-800 pt-4 text-right">
-        <button type="button" id="lock-cloud-toggle" class="w-full rounded-xl border border-sky-700/70 bg-sky-950/40 px-3 py-3 text-sm font-bold text-sky-200">☁️ تسجيل الدخول بحساب المالك السحابي</button>
-        <div id="lock-cloud-box" class="hidden mt-3 rounded-xl border border-slate-700 bg-slate-900/80 p-3 space-y-2 text-right">
-          <p class="text-[11px] leading-5 text-slate-400">هذا الخيار للاتصال السحابي فقط. يمكنك دائماً فتح التطبيق بكلمة السر المحلية عند انقطاع الإنترنت.</p>
-          <label for="lock-cloud-email" class="block text-xs text-slate-300">البريد الإلكتروني</label>
-          <input id="lock-cloud-email" type="email" autocomplete="username" placeholder="البريد الإلكتروني لحساب المالك" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-3 text-sm text-white text-left" dir="ltr" />
-          <label for="lock-cloud-password" class="block text-xs text-slate-300">كلمة مرور الحساب</label>
-          <input id="lock-cloud-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-3 text-sm text-white text-left" dir="ltr" />
-          <button type="button" id="lock-cloud-login" class="w-full rounded-xl bg-sky-600 px-3 py-3 text-sm font-extrabold text-white">تحقق ودخول</button>
-          <button type="button" id="lock-cloud-reset" class="w-full py-2 text-xs font-bold text-slate-300">نسيت كلمة المرور؟</button>
+  <div id="lock-screen" class="no-print fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#071426] p-4 sm:p-6" dir="rtl">
+    <div class="pointer-events-none absolute inset-0 overflow-hidden">
+      <div class="absolute -top-28 -right-20 h-72 w-72 rounded-full bg-sky-500/15 blur-3xl"></div>
+      <div class="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl"></div>
+    </div>
+    <div class="relative my-auto w-full max-w-md max-h-[94vh] overflow-y-auto rounded-[2rem] border border-white/10 bg-white/[0.07] p-5 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-7">
+      <div class="mb-6 text-center">
+        <div class="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-sky-300/20 bg-gradient-to-br from-sky-400/25 to-slate-800 text-4xl shadow-lg shadow-sky-950/40">🏗️</div>
+        <div class="mb-2 text-[10px] font-bold tracking-[0.28em] text-sky-300">AL-BARAA · ERP</div>
+        <h2 class="text-2xl font-black tracking-tight text-white" id="lock-title">مكتب البراء للمقاولات</h2>
+        <p class="mt-2 text-sm leading-6 text-slate-300" id="lock-sub">أدخل كلمة السر للمتابعة</p>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-slate-950/35 p-4 sm:p-5">
+        <div class="mb-3 text-right text-xs font-bold text-slate-300">الدخول إلى النظام</div>
+        <input type="password" id="lock-pw" autocomplete="current-password" placeholder="كلمة المرور المحلية" class="w-full rounded-xl border border-white/10 bg-slate-900/80 px-4 py-3.5 text-center text-base text-white outline-none transition placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20" />
+        <input type="password" id="lock-pw2" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور" class="hidden mt-2 w-full rounded-xl border border-white/10 bg-slate-900/80 px-4 py-3.5 text-center text-base text-white outline-none focus:border-sky-400" />
+        <div id="lock-err" role="alert" aria-live="polite" class="mt-2 min-h-5 text-xs font-bold text-rose-300"></div>
+        <button id="lock-btn" class="mt-2 w-full rounded-xl bg-sky-500 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-sky-950/30 transition hover:bg-sky-400">دخول</button>
+        <button type="button" id="lock-bio-btn" onclick="LOCK.loginWithBiometric()" class="hidden mt-3 w-full items-center justify-center gap-2 rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-4 py-3.5 text-sm font-extrabold text-emerald-200 transition hover:bg-emerald-400/20">
+          <span class="text-xl">👆</span><span>الدخول بالبصمة أو الوجه</span>
+        </button>
+        <div id="lock-bio-status" role="status" aria-live="polite" class="mt-2 min-h-4 text-center text-[11px] text-slate-400"></div>
+        <p id="lock-hint" class="hidden mt-4 text-right text-[11px] leading-6 text-amber-200/90">احفظ كلمة المرور جيداً. لا يمكن استرجاع كلمة المرور المحلية، لذلك احتفظ بنسخة احتياطية من بياناتك.</p>
+      </div>
+      <div class="mt-5 border-t border-white/10 pt-4">
+        <button type="button" id="lock-cloud-toggle" class="w-full rounded-xl border border-sky-300/20 bg-sky-400/10 px-3 py-3 text-sm font-bold text-sky-200 transition hover:bg-sky-400/15">☁️ تسجيل الدخول بحساب المالك السحابي</button>
+        <div id="lock-cloud-box" class="hidden mt-3 rounded-2xl border border-white/10 bg-slate-950/45 p-4 text-right">
+          <p class="mb-3 text-[11px] leading-5 text-slate-400">استخدم بريد المالك وكلمة مرور الحساب لربط هذا الجهاز بالخدمة السحابية.</p>
+          <label for="lock-cloud-email" class="mb-1 block text-xs font-bold text-slate-300">البريد الإلكتروني</label>
+          <input id="lock-cloud-email" type="email" autocomplete="username" placeholder="البريد الإلكتروني لحساب المالك" class="mb-3 w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-3 text-left text-sm text-white outline-none focus:border-sky-400" dir="ltr" />
+          <label for="lock-cloud-password" class="mb-1 block text-xs font-bold text-slate-300">كلمة مرور الحساب</label>
+          <input id="lock-cloud-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-3 text-left text-sm text-white outline-none focus:border-sky-400" dir="ltr" />
+          <button type="button" id="lock-cloud-login" class="mt-3 w-full rounded-xl bg-sky-600 px-3 py-3 text-sm font-extrabold text-white transition hover:bg-sky-500">تحقق ودخول</button>
+          <button type="button" id="lock-cloud-reset" class="w-full py-3 text-xs font-bold text-slate-300">نسيت كلمة المرور؟</button>
           <div id="lock-cloud-status" role="status" aria-live="polite" class="min-h-5 text-xs leading-5 text-slate-300"></div>
         </div>
       </div>
+      <p class="mt-5 text-center text-[10px] text-slate-500">بياناتك المحلية تبقى محفوظة على هذا الجهاز</p>
     </div>
   </div>
 
@@ -5536,27 +5551,39 @@ const LOCK = (function () {
   function updateBiometricSettingUI() {
     const enabled = localStorage.getItem(BIO_KEY) === '1';
     const btn = $('biometric-toggle-btn'), status = $('biometric-setting-status');
+    const loginBtn = $('lock-bio-btn');
     if (btn) btn.textContent = enabled ? 'إيقاف فتح البصمة أو الوجه' : '👆 تفعيل البصمة أو الوجه';
-    if (status) status.textContent = enabled ? 'ميزة الفتح البيومتري مفعّلة على هذا الجهاز. يمكنك دائماً استخدام كلمة السر المحلية.' : 'الميزة اختيارية وتعمل على الأجهزة التي تدعم المصادقة البيومترية الآمنة.';
+    if (status) status.textContent = enabled ? 'البصمة مفعّلة على هذا الجهاز. سيظهر زر مستقل للدخول بها على شاشة القفل.' : 'يمكنك تفعيل الدخول بالبصمة أو الوجه على هذا الجهاز من هنا.';
+    if (loginBtn) {
+      loginBtn.classList.toggle('hidden', !enabled || mode !== 'login');
+      loginBtn.classList.toggle('flex', enabled && mode === 'login');
+    }
   }
   async function attemptBiometricUnlock() {
     if (biometricBusy || localStorage.getItem(BIO_KEY) !== '1') return;
-    if (!window.AlBaraaBiometric || !window.Capacitor?.isNativePlatform?.()) { $('lock-pw').focus(); return; }
+    const status = $('lock-bio-status');
+    if (!window.AlBaraaBiometric || !window.Capacitor?.isNativePlatform?.()) {
+      if (status) status.textContent = 'الدخول بالبصمة متاح من نسخة التطبيق المثبتة على الجهاز.';
+      return;
+    }
     biometricBusy = true;
+    if (status) status.textContent = 'يرجى تأكيد هويتك…';
     try {
       const availability = await window.AlBaraaBiometric.checkBiometry();
-      if (!availability || !availability.isAvailable) { $('lock-pw').focus(); return; }
+      if (!availability || !availability.isAvailable) throw new Error('لا توجد بصمة أو ميزة تعرّف وجه متاحة على هذا الجهاز.');
       await window.AlBaraaBiometric.authenticate({
         reason: 'فتح تطبيق مكتب البراء للمقاولات',
         cancelTitle: 'إلغاء',
         allowDeviceCredential: true,
         iosFallbackTitle: 'استخدم رمز الجهاز',
-        androidTitle: 'فتح التطبيق',
-        androidSubtitle: 'تحقق من هويتك للمتابعة',
+        androidTitle: 'الدخول إلى مكتب البراء',
+        androidSubtitle: 'أكد هويتك للمتابعة',
         androidConfirmationRequired: false
       });
+      if (status) status.textContent = 'تم التحقق بنجاح.';
       hide();
     } catch (e) {
+      if (status) status.textContent = e && e.message ? e.message : 'تم إلغاء التحقق. يمكنك استخدام كلمة المرور.';
       $('lock-pw').focus();
     } finally { biometricBusy = false; }
   }
@@ -5603,6 +5630,7 @@ const LOCK = (function () {
   document.addEventListener('DOMContentLoaded', () => {
     updateBiometricSettingUI();
     $('lock-btn').onclick = submit;
+    if ($('lock-bio-btn')) $('lock-bio-btn').onclick = attemptBiometricUnlock;
     ['lock-pw', 'lock-pw2'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') submit(); }));
     $('lock-cloud-toggle').onclick = () => {
       const panel = $('lock-cloud-box');
@@ -5622,7 +5650,7 @@ const LOCK = (function () {
     const cap = window.Capacitor;
     if (cap && cap.Plugins && cap.Plugins.App) cap.Plugins.App.addListener('appStateChange', s => { if (!s.isActive) show(); });
   });
-  return { show, change, unlock: hide, toggleBiometric };
+  return { show, change, unlock: hide, toggleBiometric, loginWithBiometric: attemptBiometricUnlock };
 })();
 window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
