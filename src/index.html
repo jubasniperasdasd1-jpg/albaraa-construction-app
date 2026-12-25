@@ -5181,7 +5181,7 @@
       }
       function pairs(map) {
         const keys = Object.keys(map);
-        return keys.length ? keys.map(c => '<span class="inline-block rounded-lg bg-slate-800 px-2 py-1 text-xs font-bold">' + esc(money(map[c],c)) + '</span>').join(' ') : '<span class="text-slate-500">—</span>';
+        return keys.length ? keys.map(c => '<span dir="ltr" class="report-money-chip inline-block rounded-lg bg-slate-800 px-2 py-1 text-xs font-bold"><bdi dir="ltr">' + esc(money(map[c],c)) + '</bdi></span>').join(' ') : '<span class="text-slate-500">—</span>';
       }
       let renderToken = 0;
       function render() {
@@ -5214,9 +5214,9 @@
         const cards = [
           ['المشاريع ضمن التقرير', totals.projects], ['فواتير المشتريات', totals.purchases],
           ['عقود البيع', totals.sales], ['القيود المحاسبية', totals.entries]
-        ].map(x => '<div class="glass-panel rounded-xl p-3"><div class="text-xs text-slate-400">' + x[0] + '</div><div class="text-xl font-black mt-1">' + x[1] + '</div></div>').join('');
+        ].map(x => '<div class="glass-panel rounded-xl p-3"><div class="text-xs text-slate-400">' + x[0] + '</div><div dir="ltr" class="text-xl font-black mt-1"><bdi dir="ltr">' + x[1] + '</bdi></div></div>').join('');
         const blocks = data.map(p => {
-          const ledgerRows = Object.entries(p.ledger).map(([c,x]) => '<tr class="border-t border-slate-700"><td class="p-2 font-bold">' + esc(c) + '</td><td class="p-2">' + x.count + '</td><td class="p-2">' + esc(money(x.cost,c)) + '</td><td class="p-2">' + esc(money(x.supplier,c)) + '</td><td class="p-2">' + esc(money(x.contractor,c)) + '</td><td class="p-2">' + esc(money(x.office,c)) + '</td><td class="p-2">' + esc(money(x.cash,c)) + '</td></tr>').join('');
+          const ledgerRows = Object.entries(p.ledger).map(([c,x]) => '<tr class="border-t border-slate-700"><td class="p-2 font-bold">' + esc(c) + '</td><td dir="ltr" class="p-2"><bdi dir="ltr">' + x.count + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.cost,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.supplier,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.contractor,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.office,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.cash,c)) + '</bdi></td></tr>').join('');
           return '<details class="glass-panel rounded-xl p-4"><summary class="cursor-pointer font-extrabold">🏗️ ' + esc(p.name) + '<span class="text-xs text-slate-400 font-normal"> · ' + p.purchases.length + ' فاتورة · ' + p.sales.length + ' عقد بيع</span></summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"><div><div class="text-xs text-slate-400 mb-2">المشتريات المسجلة (فواتير النظام الحالي)</div>' + pairs(p.purchaseByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">قيمة عقود البيع</div>' + pairs(p.contractByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المقبوض من المشترين</div>' + pairs(p.collectedByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المتبقي على المشترين</div>' + pairs(p.receivableByCur) + '</div></div><div class="mt-4"><h3 class="font-bold text-sm mb-2">ملخص القيود المحاسبية المزدوجة</h3><div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr class="text-slate-400"><th class="p-2">العملة</th><th class="p-2">القيود</th><th class="p-2">تكاليف المشاريع</th><th class="p-2">ذمم الموردين</th><th class="p-2">ذمم المقاولين</th><th class="p-2">مصروف المكتب</th><th class="p-2">صافي حركة حساب الصندوق بالقيود</th></tr></thead><tbody>' + (ledgerRows || '<tr><td colspan="7" class="p-3 text-slate-500">لا توجد قيود محاسبية في الفترة المحددة.</td></tr>') + '</tbody></table></div></div><p class="text-[11px] text-amber-300/90 mt-3">تنبيه: فواتير المشتريات القديمة وعقود البيع والقيود المحاسبية معروضة كمصادر منفصلة؛ لا تُجمع معاً في رقم مالي واحد لتجنب التكرار أو خلط العملات.</p></details>';
         }).join('');
         root.innerHTML = '<div class="space-y-4" dir="rtl"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold">📊 التقارير والتحليلات</h2><p class="text-xs text-slate-400 mt-1">' + (generalView ? 'نطاق التقرير: جميع المشاريع' : 'نطاق التقرير: المشروع المحدد') + '</p></div><div class="flex flex-wrap items-center gap-2"><label class="text-xs text-slate-400 flex items-center gap-2">حجم الورق<select id="reports-paper-size" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white"><option value="A4">A4</option><option value="A5">A5</option></select></label><button onclick="REPORTS.print()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm">📄 إنشاء PDF للطباعة</button></div></div><div class="glass-panel rounded-xl p-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs text-slate-400">من تاريخ<input id="reports-from" type="date" value="' + esc(from) + '" onchange="REPORTS.filter()" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label><label class="text-xs text-slate-400">إلى تاريخ<input id="reports-to" type="date" value="' + esc(to) + '" onchange="REPORTS.filter()" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label></div><button onclick="REPORTS.reset()" class="mt-3 text-xs text-sky-300 underline">عرض كل الفترات</button></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' + cards + '</div><div class="glass-panel rounded-xl p-4 space-y-3"><h3 class="font-extrabold">ملخص مالي حسب العملة — دون دمج العملات</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><div class="text-xs text-slate-400 mb-2">إجمالي فواتير المشتريات</div>' + pairs(totals.purchase) + '</div><div><div class="text-xs text-slate-400 mb-2">قيمة عقود البيع</div>' + pairs(totals.contract) + '</div><div><div class="text-xs text-slate-400 mb-2">المقبوض من المشترين</div>' + pairs(totals.collected) + '</div><div><div class="text-xs text-slate-400 mb-2">المتبقي على المشترين</div>' + pairs(totals.receivable) + '</div></div></div>' + (blocks || '<div class="glass-panel p-4 text-slate-400">لا توجد مشاريع لعرض تقاريرها.</div>') + '<p class="text-[11px] text-slate-500">هذه النسخة تعرض البيانات المتاحة فعلياً في سجلات التطبيق. أي حركة غير مرحّلة إلى القيود أو غير مرتبطة بتاريخ ومشروع لا تُحتسب ضمن ملخص القيود. لا يُستنتج رصيد نقدي نهائي من هذه الجداول.</p></div>';
@@ -5264,13 +5264,19 @@
         host.lang = 'ar';
         host.dir = 'rtl';
         // تبقى نسخة الالتقاط شفافة على الشاشة؛ تظهر فقط داخل نسخة DOM التي يرسمها html2canvas.
-        host.style.cssText = "position:fixed;left:0;top:0;width:"+page.px+"px;max-width:none;min-height:100px;padding:28px;background:#fff;color:#172033;box-sizing:border-box;z-index:-1;opacity:0;pointer-events:none;direction:rtl;line-height:1.6;font-family:'Tajawal','Cairo',Tahoma,Arial,sans-serif;";
+        host.style.cssText = "position:fixed;left:0;top:0;width:"+page.px+"px;max-width:none;min-height:100px;padding:28px;background:#fff;color:#172033;box-sizing:border-box;z-index:-1;opacity:0;pointer-events:none;direction:rtl;unicode-bidi:plaintext;letter-spacing:normal;line-height:1.6;font-family:'Cairo',Tahoma,Arial,sans-serif;";
         const style = document.createElement('style');
         style.textContent = `
           #reports-pdf-capture-host,
-          #reports-pdf-capture-host * { box-sizing:border-box !important; }
-          #reports-pdf-capture-host { direction:rtl!important; unicode-bidi:plaintext; }
+          #reports-pdf-capture-host * { box-sizing:border-box !important; letter-spacing:normal!important; font-kerning:normal!important; }
+          #reports-pdf-capture-host { direction:rtl!important; unicode-bidi:plaintext; letter-spacing:normal!important; }
           #reports-pdf-capture-host * { color:#172033!important; text-shadow:none!important; }
+          #reports-pdf-capture-host bdi[dir="ltr"],
+          #reports-pdf-capture-host [dir="ltr"] { direction:ltr!important; unicode-bidi:isolate!important; letter-spacing:normal!important; }
+          #reports-pdf-capture-host .report-money-chip,
+          #reports-pdf-capture-host span.bg-slate-800,
+          #reports-pdf-capture-host span[class~="bg-slate-800"] { background:#f1f5f9!important; color:#172033!important; border:1px solid #d8dee8!important; box-shadow:none!important; }
+          #reports-pdf-capture-host .report-money-chip bdi { color:#172033!important; }
           #reports-pdf-capture-host h1 { font-size:22px!important; line-height:1.35!important; }
           #reports-pdf-capture-host h2 { font-size:16px!important; line-height:1.4!important; }
           #reports-pdf-capture-host h3 { font-size:13px!important; line-height:1.4!important; }
@@ -5292,12 +5298,27 @@
           #reports-pdf-capture-host details { display:block!important;padding:9px!important;margin:9px 0!important;overflow:visible!important; }
           #reports-pdf-capture-host summary { display:block!important;font-weight:800!important;list-style:none!important; }
           #reports-pdf-capture-host .overflow-x-auto { overflow:visible!important;max-width:100%!important; }
-          #reports-pdf-capture-host table { display:table!important;width:100%!important;max-width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;font-size:9px!important;direction:rtl!important; }
+          #reports-pdf-capture-host table { display:table!important;width:100%!important;max-width:100%!important;min-width:0!important;border-collapse:collapse!important;table-layout:fixed!important;font-size:8.5px!important;direction:rtl!important; }
+          #reports-pdf-capture-host details table th:nth-child(1),
+          #reports-pdf-capture-host details table td:nth-child(1) { width:11%!important; }
+          #reports-pdf-capture-host details table th:nth-child(2),
+          #reports-pdf-capture-host details table td:nth-child(2) { width:8%!important; }
+          #reports-pdf-capture-host details table th:nth-child(3),
+          #reports-pdf-capture-host details table td:nth-child(3),
+          #reports-pdf-capture-host details table th:nth-child(4),
+          #reports-pdf-capture-host details table td:nth-child(4),
+          #reports-pdf-capture-host details table th:nth-child(5),
+          #reports-pdf-capture-host details table td:nth-child(5),
+          #reports-pdf-capture-host details table th:nth-child(6),
+          #reports-pdf-capture-host details table td:nth-child(6) { width:13%!important; }
+          #reports-pdf-capture-host details table th:nth-child(7),
+          #reports-pdf-capture-host details table td:nth-child(7) { width:29%!important; }
           #reports-pdf-capture-host thead { display:table-header-group!important; }
           #reports-pdf-capture-host tbody { display:table-row-group!important; }
           #reports-pdf-capture-host tr { break-inside:avoid!important;page-break-inside:avoid!important; }
           #reports-pdf-capture-host th,
-          #reports-pdf-capture-host td { border:1px solid #cbd5e1!important;padding:5px 4px!important;text-align:right!important;vertical-align:middle!important;color:#172033!important;background:#fff!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important; }
+          #reports-pdf-capture-host td { border:1px solid #cbd5e1!important;padding:5px 3px!important;text-align:right!important;vertical-align:middle!important;color:#172033!important;background:#fff!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important; }
+          #reports-pdf-capture-host p { display:block!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;line-height:1.55!important; }
           #reports-pdf-capture-host th { background:#f1f5f9!important;font-weight:800!important; }
           #reports-pdf-capture-host .grid { min-width:0!important; }
           #reports-pdf-capture-host .grid > *,
