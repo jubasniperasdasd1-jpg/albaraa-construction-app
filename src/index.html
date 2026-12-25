@@ -1224,6 +1224,17 @@
             <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">🔒 الأمان والحماية</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
             <div class="pt-3 space-y-3">
             <h3 class="text-xs text-slate-400">إدارة قفل التطبيق وكلمة المرور</h3>
+            <div class="rounded-xl border border-slate-700 bg-slate-900/50 p-3 space-y-2">
+              <label for="lock-timeout" class="block text-xs font-bold text-slate-200">القفل التلقائي للتطبيق</label>
+              <select id="lock-timeout" onchange="LOCK.setTimeout(this.value)" class="w-full rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-sm text-white">
+                <option value="0">فور الخروج من التطبيق</option>
+                <option value="1">بعد دقيقة</option>
+                <option value="2">بعد دقيقتين</option>
+                <option value="5">بعد 5 دقائق</option>
+                <option value="15">بعد ربع ساعة</option>
+              </select>
+              <p class="text-[11px] leading-5 text-slate-400">إذا عدت قبل انتهاء المهلة، تتابع العمل دون إدخال كلمة السر. يبدأ العد عند انتقال التطبيق إلى الخلفية.</p>
+            </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="document.getElementById('cp-err').textContent='';['cp-old','cp-new','cp-new2'].forEach(i=>document.getElementById(i).value='');openModal('modal-changepw')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">🔑 تغيير كلمة السر</button>
               <button onclick="LOCK.show()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">🔒 قفل التطبيق الآن</button>
@@ -6110,11 +6121,58 @@ const LOCK = (function () {
       else $('lock-cloud-status').textContent = 'خدمة الاتصال السحابي غير جاهزة حالياً.';
     };
     $('lock-cloud-password').addEventListener('keydown', e => { if (e.key === 'Enter') $('lock-cloud-login').click(); });
-    show();
+    const TIMEOUT_KEY = 'albaraa_lock_timeout_minutes_v1';
+    const BACKGROUND_KEY = 'albaraa_lock_background_at_v1';
+    const timeoutSelect = $('lock-timeout');
+    const allowedTimeouts = ['0', '1', '2', '5', '15'];
+    let backgroundHandled = false;
+    function selectedTimeout() {
+      const value = localStorage.getItem(TIMEOUT_KEY) || '0';
+      return allowedTimeouts.includes(value) ? Number(value) : 0;
+    }
+    function syncTimeoutUI() {
+      if (timeoutSelect) timeoutSelect.value = String(selectedTimeout());
+    }
+    function setTimeoutMinutes(value) {
+      if (!allowedTimeouts.includes(String(value))) return;
+      localStorage.setItem(TIMEOUT_KEY, String(value));
+      syncTimeoutUI();
+      if (typeof showToast === 'function') showToast('تم حفظ مدة القفل التلقائي', 'success');
+    }
+    function markBackground() {
+      if (backgroundHandled) return;
+      backgroundHandled = true;
+      localStorage.setItem(BACKGROUND_KEY, String(Date.now()));
+    }
+    function resumeFromBackground() {
+      const stamp = Number(localStorage.getItem(BACKGROUND_KEY) || 0);
+      if (!stamp) return;
+      const elapsed = Math.max(0, Date.now() - stamp);
+      const limit = selectedTimeout() * 60 * 1000;
+      localStorage.removeItem(BACKGROUND_KEY);
+      backgroundHandled = false;
+      if (elapsed >= limit) show();
+    }
+    syncTimeoutUI();
     const cap = window.Capacitor;
-    if (cap && cap.Plugins && cap.Plugins.App) cap.Plugins.App.addListener('appStateChange', s => { if (!s.isActive) show(); });
+    if (cap && cap.Plugins && cap.Plugins.App) {
+      cap.Plugins.App.addListener('appStateChange', s => {
+        if (!s.isActive) markBackground();
+        else resumeFromBackground();
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) markBackground();
+      else resumeFromBackground();
+    });
+    const previousBackground = Number(localStorage.getItem(BACKGROUND_KEY) || 0);
+    if (!previousBackground || Date.now() - previousBackground >= selectedTimeout() * 60 * 1000) show();
+    else {
+      localStorage.removeItem(BACKGROUND_KEY);
+      backgroundHandled = false;
+    }
   });
-  return { show, change, unlock: hide, toggleBiometric, loginWithBiometric: attemptBiometricUnlock };
+  return { show, change, unlock: hide, toggleBiometric, loginWithBiometric: attemptBiometricUnlock, setTimeout: setTimeoutMinutes };
 })();
 window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
