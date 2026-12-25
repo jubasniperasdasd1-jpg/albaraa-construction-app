@@ -1436,6 +1436,13 @@
             <input type="number" id="sale-price" step="any" min="1" required placeholder="مثال: 45000"
               class="w-full rounded-xl bg-slate-950 border border-amber-500/50 px-3 py-2.5 text-amber-300 font-extrabold" />
           </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">عملة العقد *</label>
+            <select id="sale-currency" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-white">
+              <option value="USD">الدولار الأمريكي ($)</option>
+              <option value="SYP">الليرة السورية</option>
+            </select>
+          </div>
         </div>
 
         <div id="sale-first-payment-wrap" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
@@ -1907,6 +1914,11 @@
         return n < 0 ? `-${cur}${Math.abs(Math.round(n)).toLocaleString('en-US')}` : `${cur}${formatted}`;
       }
       return `${formatted} ${cur}`;
+    }
+
+    function unitSaleCurrency(unit) {
+      if (unit && unit.sale && ['USD','SYP'].includes(unit.sale.currency)) return unit.sale.currency;
+      return state.settings.currency === '$' || state.settings.currency === '€' ? 'USD' : 'SYP';
     }
 
     function getUnitPaid(unit) {
@@ -3333,6 +3345,8 @@
         document.getElementById('sale-phone').value = u.sale.phone || '';
         document.getElementById('sale-date').value = u.sale.date || todayISO();
         document.getElementById('sale-price').value = u.sale.price;
+        document.getElementById('sale-currency').value = unitSaleCurrency(u);
+        document.getElementById('sale-currency').disabled = (u.sale.payments || []).length > 0;
         document.getElementById('sale-notes').value = u.sale.notes || '';
         document.getElementById('sale-first-payment-wrap').classList.add('hidden');
       } else {
@@ -3340,6 +3354,8 @@
         document.getElementById('sale-phone').value = '';
         document.getElementById('sale-date').value = todayISO();
         document.getElementById('sale-price').value = u.guidePrice || '';
+        document.getElementById('sale-currency').disabled = false;
+        document.getElementById('sale-currency').value = state.settings.currency === '$' || state.settings.currency === '€' ? 'USD' : 'SYP';
         document.getElementById('sale-downpayment').value = '0';
         document.getElementById('sale-notes').value = '';
         document.getElementById('sale-first-payment-wrap').classList.remove('hidden');
@@ -3357,27 +3373,31 @@
       const phone = document.getElementById('sale-phone').value.trim();
       const date = document.getElementById('sale-date').value || todayISO();
       const price = parseFloat(document.getElementById('sale-price').value) || 0;
+      const currency = document.getElementById('sale-currency').value;
       const notes = document.getElementById('sale-notes').value.trim();
+      if (!(price > 0) || !['USD','SYP'].includes(currency)) return showToast('تحقق من سعر العقد وعملته.', 'error');
 
       if (u.sale) {
         u.sale.buyer = buyer;
         u.sale.phone = phone;
         u.sale.date = date;
+        if ((u.sale.payments || []).length && currency !== unitSaleCurrency(u)) return showToast('لا يمكن تغيير عملة عقد له دفعات مسجلة.', 'error');
         u.sale.price = price;
+        u.sale.currency = currency;
         u.sale.notes = notes;
         showToast(`تم تحديث عقد بيع ${u.name} ✓`, 'success');
       } else {
         const down = parseFloat(document.getElementById('sale-downpayment').value) || 0;
-        const payments = [];
+        if (down < 0 || down > price) return showToast('الدفعة الأولى يجب ألا تتجاوز قيمة العقد.', 'error');
+        u.sale = { buyer, phone, date, price, currency, notes, payments: [] };
         if (down > 0) {
-          payments.push({
-            id: genId('pay'),
-            date,
-            amount: Math.min(down, price),
-            note: 'الدفعة الأولى عند توقيع العقد',
-          });
+          try {
+            WS.recordJournal({type:'receipt',date,box:currency,amount:down,description:'الدفعة الأولى عند توقيع العقد',from:buyer,category:'تحصيل من عميل',unitId:u.id,projectId:projIndex.active});
+          } catch(err) {
+            u.sale = null;
+            return showToast(err.message || 'تعذر تسجيل الدفعة الأولى.', 'error');
+          }
         }
-        u.sale = { buyer, phone, date, price, notes, payments };
         showToast(`تم تسجيل بيع ${u.name} للسيد ${buyer} ✓`, 'success');
       }
 
@@ -5084,8 +5104,10 @@
             const unit=category==='تحصيل من عميل' && data.unitId ? state.units.find(x=>x.id===data.unitId&&x.sale) : null;
             if(category==='تحصيل من عميل' && !unit) throw new Error('اختر عقد البيع أو الوحدة التي تخص هذا التحصيل.');
             if(unit) {
+              const contractCurrency=unitSaleCurrency(unit);
+              if(data.box!==contractCurrency) throw new Error('عملة القبض يجب أن تطابق عملة عقد البيع ('+(contractCurrency==='USD'?'الدولار الأمريكي':'الليرة السورية')+').');
               const remaining=Math.max(0,(Number(unit.sale.price)||0)-getUnitPaid(unit));
-              if(amount>remaining+0.01) throw new Error('مبلغ القبض أكبر من المتبقي على هذا المشتري ('+f(remaining,data.box)+').');
+              if(amount>remaining+0.01) throw new Error('مبلغ القبض أكبر من المتبقي على هذا المشتري ('+f(remaining,contractCurrency)+').');
               if(String(data.from).trim()!==String(unit.sale.buyer||'').trim()) throw new Error('اسم الجهة لا يطابق اسم المشتري المحدد.');
             }
             const voucherNo=nextJournalVoucherNo('RC',data.date), cashId=uid();
@@ -5864,8 +5886,8 @@
         root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">📒 دفتر اليومية</h2><p class="text-sm text-slate-500">سجّل كل حركة مالية بسند قبض للوارد أو سند صرف للصادر، مع تحديد الصندوق والجهة والبيان.</p></div>'+switcher+'<form onsubmit="JOURNAL.add(event)" class="glass-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><h3 class="sm:col-span-2 text-lg font-extrabold">'+(receipt?'تسجيل سند قبض وارد':'تسجيل سند صرف صادر')+'</h3>'+common+(receipt?receiptFields:paymentFields)+'<label>المبلغ<input id="journal-amount" type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" required class="w-full mt-1 p-3"></label><label class="sm:col-span-2">البيان / سبب '+(receipt?'القبض':'الصرف')+'<input id="journal-description" required maxlength="180" class="w-full mt-1 p-3" placeholder="'+(receipt?'مثلاً: قبض دفعة من الزبون عن الوحدة':'مثلاً: دفعة لأبو عمر عن أعمال نجارة الباطون')+'"></label><button class="sm:col-span-2 rounded-xl '+(receipt?'bg-emerald-700':'bg-rose-700')+' text-white p-3 font-extrabold">حفظ '+(receipt?'سند القبض وإضافة المبلغ للصندوق':'سند الصرف وخصم المبلغ من الصندوق')+'</button></form><h3 class="text-lg font-extrabold">سجل سندات القبض والصرف</h3>'+table()+'</div>';
         if(!G.workshops.length) showToast('لإضافة دفعة لورشة أو مورد، أضف الجهة أولاً من قسم الصندوق والدفعات.','info');
       }
-      function receiptCategoryChanged(){const c=g('journal-receipt-category')&&g('journal-receipt-category').value,wrap=g('journal-buyer-wrap');if(wrap)wrap.style.display=c==='تحصيل من عميل'?'':'none';}
-      function buyerChanged(){const id=g('journal-buyer-unit')&&g('journal-buyer-unit').value,u=state.units.find(x=>x.id===id&&x.sale),from=g('journal-receipt-from');if(u&&from)from.value=u.sale.buyer||'';}
+      function receiptCategoryChanged(){const c=g('journal-receipt-category')&&g('journal-receipt-category').value,wrap=g('journal-buyer-wrap');if(wrap)wrap.style.display=c==='تحصيل من عميل'?'':'none';if(c==='تحصيل من عميل')buyerChanged();}
+      function buyerChanged(){const id=g('journal-buyer-unit')&&g('journal-buyer-unit').value,u=state.units.find(x=>x.id===id&&x.sale),from=g('journal-receipt-from'),box=g('journal-box');if(u&&from)from.value=u.sale.buyer||'';if(u&&box)box.value=unitSaleCurrency(u);}
       function targetChanged(){const t=g('journal-target').value, wrap=g('journal-party-wrap'), typ=g('journal-advance'), adv=g('journal-advance-wrap');if(wrap)wrap.style.display=t==='party'?'grid':'none';if(typ)typ.disabled=t!=='party';if(adv)adv.style.display=t==='party'?'':'none';}
       function renderOffice(){
         const root=g('office-root'); if(!root)return;
