@@ -2,7 +2,13 @@ package com.albaraa.contracting;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
 import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -20,9 +26,61 @@ import java.util.List;
 
 @CapacitorPlugin(name = "HtmlPrint")
 public class HtmlPrintPlugin extends Plugin {
-    // Keep dedicated WebViews alive for the lifetime of their Android print jobs.
+    // A print WebView must remain alive until Android finishes or cancels its print job.
     private final List<WebView> activePrintViews =
         Collections.synchronizedList(new ArrayList<WebView>());
+
+    private void releasePrintView(WebView view) {
+        if (view == null) return;
+        getActivity().runOnUiThread(() -> {
+            activePrintViews.remove(view);
+            view.stopLoading();
+            view.setWebViewClient(null);
+            view.destroy();
+        });
+    }
+
+    private PrintDocumentAdapter createManagedAdapter(
+        WebView view, String jobName
+    ) {
+        final PrintDocumentAdapter delegate = view.createPrintDocumentAdapter(jobName);
+        return new PrintDocumentAdapter() {
+            @Override
+            public void onStart() {
+                delegate.onStart();
+            }
+
+            @Override
+            public void onLayout(
+                PrintAttributes oldAttributes,
+                PrintAttributes newAttributes,
+                CancellationSignal cancellationSignal,
+                LayoutResultCallback callback,
+                Bundle extras
+            ) {
+                delegate.onLayout(oldAttributes, newAttributes, cancellationSignal, callback, extras);
+            }
+
+            @Override
+            public void onWrite(
+                PageRange[] pages,
+                ParcelFileDescriptor destination,
+                CancellationSignal cancellationSignal,
+                WriteResultCallback callback
+            ) {
+                delegate.onWrite(pages, destination, cancellationSignal, callback);
+            }
+
+            @Override
+            public void onFinish() {
+                try {
+                    delegate.onFinish();
+                } finally {
+                    releasePrintView(view);
+                }
+            }
+        };
+    }
 
     @PluginMethod
     public void printHtml(PluginCall call) {
@@ -35,8 +93,8 @@ public class HtmlPrintPlugin extends Plugin {
         }
 
         getActivity().runOnUiThread(() -> {
+            final WebView printView = new WebView(getContext());
             try {
-                final WebView printView = new WebView(getContext());
                 activePrintViews.add(printView);
                 printView.setBackgroundColor(Color.WHITE);
                 printView.getSettings().setJavaScriptEnabled(false);
@@ -54,6 +112,7 @@ public class HtmlPrintPlugin extends Plugin {
                             PrintManager manager = (PrintManager)
                                 getContext().getSystemService(Context.PRINT_SERVICE);
                             if (manager == null) {
+                                releasePrintView(printView);
                                 call.reject("خدمة الطباعة غير متاحة على هذا الجهاز.");
                                 return;
                             }
@@ -66,12 +125,13 @@ public class HtmlPrintPlugin extends Plugin {
                                 .setMediaSize(media)
                                 .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                                 .build();
-                            manager.print(jobName, printView.createPrintDocumentAdapter(jobName), attributes);
+                            manager.print(jobName, createManagedAdapter(printView, jobName), attributes);
                             JSObject result = new JSObject();
                             result.put("started", true);
                             result.put("paperSize", "A5".equalsIgnoreCase(paperSize) ? "A5" : "A4");
                             call.resolve(result);
                         } catch (Exception error) {
+                            releasePrintView(printView);
                             call.reject("تعذر بدء طباعة التقرير: " + error.getMessage(), error);
                         }
                     }
@@ -80,6 +140,7 @@ public class HtmlPrintPlugin extends Plugin {
                     public void onReceivedError(WebView view, WebResourceRequest request,
                                                 android.webkit.WebResourceError error) {
                         if (request != null && request.isForMainFrame()) {
+                            releasePrintView(printView);
                             call.reject("تعذر تحميل صفحة التقرير للطباعة.");
                         }
                     }
@@ -93,6 +154,7 @@ public class HtmlPrintPlugin extends Plugin {
                     null
                 );
             } catch (Exception error) {
+                releasePrintView(printView);
                 call.reject("تعذر تجهيز محرك الطباعة: " + error.getMessage(), error);
             }
         });
