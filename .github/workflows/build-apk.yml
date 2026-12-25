@@ -312,8 +312,6 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: 1.0.${{ github.run_number }}
-          body: |
-            تحديث تطبيق مكتب البراء للمقاولات.
-            رقم البناء: ${{ github.run_number }}
+          body_path: src/release-notes.md
           files: android/app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
