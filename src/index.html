@@ -3203,15 +3203,15 @@
               <div class="grid grid-cols-3 gap-2 pt-2">
                 <div class="bg-slate-900 rounded-xl p-2.5 text-center border border-slate-800">
                   <div class="text-[10px] text-slate-400">سعر البيع</div>
-                  <div class="text-sm font-black text-sky-300 tabular-nums">${formatMoney(price)}</div>
+                  <div class="text-sm font-black text-sky-300 tabular-nums">${WS.f(price,unitSaleCurrency(u))}</div>
                 </div>
                 <div class="bg-slate-900 rounded-xl p-2.5 text-center border border-emerald-500/30">
                   <div class="text-[10px] text-slate-400">المقبوض</div>
-                  <div class="text-sm font-black text-emerald-400 tabular-nums">${formatMoney(paid)}</div>
+                  <div class="text-sm font-black text-emerald-400 tabular-nums">${WS.f(paid,unitSaleCurrency(u))}</div>
                 </div>
                 <div class="bg-slate-900 rounded-xl p-2.5 text-center border ${rem > 0 ? 'border-amber-500/40' : 'border-slate-800'}">
                   <div class="text-[10px] text-slate-400">المتبقي</div>
-                  <div class="text-sm font-black ${rem > 0 ? 'text-amber-300' : 'text-emerald-400'} tabular-nums">${formatMoney(rem)}</div>
+                  <div class="text-sm font-black ${rem > 0 ? 'text-amber-300' : 'text-emerald-400'} tabular-nums">${WS.f(rem,unitSaleCurrency(u))}</div>
                 </div>
               </div>
 
@@ -3311,9 +3311,9 @@
             </td>
             <td class="p-2.5 whitespace-nowrap">${statusHtml}</td>
             <td class="p-2.5 text-slate-200 font-bold">${u.sale ? escapeHTML(u.sale.buyer) : '—'}</td>
-            <td class="p-2.5 tabular-nums font-bold text-sky-300">${u.sale ? formatMoney(u.sale.price) : '—'}</td>
-            <td class="p-2.5 tabular-nums font-bold text-emerald-400">${u.sale ? formatMoney(paid) : '—'}</td>
-            <td class="p-2.5 tabular-nums font-extrabold ${rem > 0 ? 'text-amber-300' : 'text-slate-500'}">${u.sale ? formatMoney(rem) : '—'}</td>
+            <td class="p-2.5 tabular-nums font-bold text-sky-300">${u.sale ? WS.f(u.sale.price,unitSaleCurrency(u)) : '—'}</td>
+            <td class="p-2.5 tabular-nums font-bold text-emerald-400">${u.sale ? WS.f(paid,unitSaleCurrency(u)) : '—'}</td>
+            <td class="p-2.5 tabular-nums font-extrabold ${rem > 0 ? 'text-amber-300' : 'text-slate-500'}">${u.sale ? WS.f(rem,unitSaleCurrency(u)) : '—'}</td>
             <td class="p-2.5 whitespace-nowrap text-center">
               <div class="inline-flex gap-1">
                 ${!u.sale ? `
@@ -3382,6 +3382,8 @@
         u.sale.phone = phone;
         u.sale.date = date;
         if ((u.sale.payments || []).length && currency !== unitSaleCurrency(u)) return showToast('لا يمكن تغيير عملة عقد له دفعات مسجلة.', 'error');
+        const alreadyPaid = getUnitPaid(u);
+        if (price + 0.01 < alreadyPaid) return showToast('لا يمكن تخفيض قيمة العقد إلى أقل من المبلغ المقبوض بالفعل.', 'error');
         u.sale.price = price;
         u.sale.currency = currency;
         u.sale.notes = notes;
@@ -3434,7 +3436,7 @@
       document.getElementById('pay-note').value = '';
       document.getElementById('pay-modal-summary').innerHTML = `
         <div class="font-extrabold text-white">${escapeHTML(u.name)} — المشتري: ${escapeHTML(u.sale.buyer)}</div>
-        <div class="text-slate-400">السعر: <strong class="text-sky-300">${WS.f(u.sale.price,unitSaleCurrency(u))}</strong> · المقبوض: <strong class="text-emerald-400">${formatMoney(paid)}</strong> · المتبقي: <strong class="text-amber-300">${formatMoney(rem)}</strong></div>
+        <div class="text-slate-400">السعر: <strong class="text-sky-300">${WS.f(u.sale.price,unitSaleCurrency(u))}</strong> · المقبوض: <strong class="text-emerald-400">${WS.f(paid,unitSaleCurrency(u))}</strong> · المتبقي: <strong class="text-amber-300">${WS.f(rem,unitSaleCurrency(u))}</strong></div>
       `;
       document.getElementById('pay-modal-summary').innerHTML += `<div class="text-emerald-300 font-bold">عملة العقد والقبض: ${unitSaleCurrency(u)==='USD'?'الدولار':'الليرة السورية'} فقط</div>`;
       openModal('modal-add-payment');
@@ -3586,10 +3588,10 @@
               <div class="text-[11px] text-slate-400">${escapeHTML(u.sale.phone || '—')}</div>
             </td>
             <td class="p-2.5 whitespace-nowrap text-slate-300 tabular-nums">${escapeHTML(u.sale.date)}</td>
-            <td class="p-2.5 whitespace-nowrap font-bold text-sky-300 tabular-nums">${formatMoney(price)}</td>
-            <td class="p-2.5 whitespace-nowrap font-bold text-emerald-400 tabular-nums">${formatMoney(paid)}</td>
+            <td class="p-2.5 whitespace-nowrap font-bold text-sky-300 tabular-nums">${WS.f(price,unitSaleCurrency(u))}</td>
+            <td class="p-2.5 whitespace-nowrap font-bold text-emerald-400 tabular-nums">${WS.f(paid,unitSaleCurrency(u))}</td>
             <td class="p-2.5 whitespace-nowrap font-black tabular-nums ${rem > 0 ? 'text-amber-300' : 'text-emerald-400'}">
-              ${rem > 0 ? formatMoney(rem) : 'مسدد بالكامل ✓'}
+              ${rem > 0 ? WS.f(rem,unitSaleCurrency(u)) : 'مسدد بالكامل ✓'}
             </td>
             <td class="p-2.5 min-w-[90px]">
               <div class="flex items-center gap-1.5">
@@ -3961,15 +3963,15 @@
           <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px; text-align:center;">
             <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;">
               <div style="font-size:11px; color:#64748b;">إجمالي سعر البيع</div>
-              <div style="font-size:18px; font-weight:900;">${formatMoney(u.sale.price)}</div>
+              <div style="font-size:18px; font-weight:900;">${WS.f(u.sale.price,unitSaleCurrency(u))}</div>
             </div>
             <div style="border:1px solid #10b981; border-radius:8px; padding:10px; background:#ecfdf5;">
               <div style="font-size:11px; color:#047857;">مجموع الدفعات المقبوضة</div>
-              <div style="font-size:18px; font-weight:900; color:#065f46;">${formatMoney(paid)}</div>
+              <div style="font-size:18px; font-weight:900; color:#065f46;">${WS.f(paid,unitSaleCurrency(u))}</div>
             </div>
             <div style="border:1px solid #f59e0b; border-radius:8px; padding:10px; background:#fffbeb;">
               <div style="font-size:11px; color:#b45309;">المبلغ المتبقي بذمة المشتري</div>
-              <div style="font-size:18px; font-weight:900; color:#92400e;">${formatMoney(rem)}</div>
+              <div style="font-size:18px; font-weight:900; color:#92400e;">${WS.f(rem,unitSaleCurrency(u))}</div>
             </div>
           </div>
 
@@ -4087,9 +4089,9 @@
                 <tr>
                   <td style="border:1px solid #cbd5e1; padding:6px;">${escapeHTML(u.name)}</td>
                   <td style="border:1px solid #cbd5e1; padding:6px;">${escapeHTML(u.sale.buyer)}</td>
-                  <td style="border:1px solid #cbd5e1; padding:6px;">${formatMoney(u.sale.price)}</td>
-                  <td style="border:1px solid #cbd5e1; padding:6px;">${formatMoney(getUnitPaid(u))}</td>
-                  <td style="border:1px solid #cbd5e1; padding:6px; font-weight:800;">${formatMoney(getUnitRemaining(u))}</td>
+                  <td style="border:1px solid #cbd5e1; padding:6px;">${WS.f(u.sale.price,unitSaleCurrency(u))}</td>
+                  <td style="border:1px solid #cbd5e1; padding:6px;">${WS.f(getUnitPaid(u),unitSaleCurrency(u))}</td>
+                  <td style="border:1px solid #cbd5e1; padding:6px; font-weight:800;">${WS.f(getUnitRemaining(u),unitSaleCurrency(u))}</td>
                 </tr>
               `).join('')}
             </tbody>
