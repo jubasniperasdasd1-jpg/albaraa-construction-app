@@ -5067,6 +5067,12 @@
           ensure();
           const amount = r2(data.amount), party = data.partyId ? P(data.partyId) : null;
           if (!(amount > 0) || !['USD','SYP'].includes(data.box)) throw new Error('تحقق من المبلغ والصندوق.');
+          if (data.type === 'receipt') {
+            if (!String(data.from||'').trim()) throw new Error('حدد الجهة التي ورد منها المبلغ.');
+            state.wcash.push({id:uid(),date:data.date,kind:'in',box:data.box,amount,note:data.description,from:String(data.from).trim(),category:String(data.category||'قبض وارد'),projectId:data.projectId||'',time:nowHM(),source:'journal',voucherType:'receipt'});
+            done('تم تسجيل سند القبض وإضافة المبلغ للصندوق', 'سند قبض وارد '+f(amount,data.box)+' — '+String(data.from).trim());
+            return true;
+          }
           if (data.target === 'party') {
             if (!party || !data.projectId) throw new Error('اختر الورشة أو المورد والمحضر.');
             const due = Math.max(balP(party, data.projectId), 0);
@@ -5770,32 +5776,49 @@
     const JOURNAL = (() => {
       const g = id => document.getElementById(id);
       const esc = x => escapeHTML(String(x == null ? '' : x));
+      let voucherType='payment';
+      function mode(type){voucherType=type==='receipt'?'receipt':'payment';render();}
       function add(e) {
         e.preventDefault();
-        const date=g('journal-date').value || todayISO(), target=g('journal-target').value;
+        const date=g('journal-date').value || todayISO();
         const box=g('journal-box').value, amount=Number(mnyUnf(g('journal-amount').value)) || 0;
-        const description=g('journal-description').value.trim(), projectId=g('journal-project') && g('journal-project').value;
-        const partyId=g('journal-party') && g('journal-party').value;
-        const advance=g('journal-advance') && g('journal-advance').value==='1';
-        const rate=Number(mnyUnf(g('journal-rate') && g('journal-rate').value)) || 0;
+        const description=g('journal-description').value.trim();
         if(!description || !(amount>0)) return showToast('أدخل البيان والمبلغ بشكل صحيح.','error');
         try {
-          WS.recordJournal({date,target,box,amount,description,projectId,partyId,advance,rate});
+          if(voucherType==='receipt') {
+            const from=g('journal-receipt-from').value.trim();
+            const category=g('journal-receipt-category').value;
+            const projectId=g('journal-project') && g('journal-project').value;
+            if(!from) return showToast('حدد الجهة التي ورد منها المبلغ.','error');
+            WS.recordJournal({type:'receipt',date,box,amount,description,from,category,projectId});
+          } else {
+            const target=g('journal-target').value;
+            const projectId=g('journal-project') && g('journal-project').value;
+            const partyId=g('journal-party') && g('journal-party').value;
+            const advance=g('journal-advance') && g('journal-advance').value==='1';
+            const rate=Number(mnyUnf(g('journal-rate') && g('journal-rate').value)) || 0;
+            WS.recordJournal({date,target,box,amount,description,projectId,partyId,advance,rate});
+          }
           render();
         } catch(err) { showToast(err.message || 'تعذر حفظ الحركة.','error'); }
       }
       function table() {
         const inScope = x => generalView || (x.proj || '') === projIndex.active;
         const pays=(G.wpay||[]).filter(x=>!x.void&&x.source==='journal'&&inScope(x)).slice().reverse();
-        const cash=(G.wcash||[]).filter(x=>!x.void&&x.source==='journal').slice().reverse();
-        const rows=pays.map(x=>{const p=G.workshops.find(w=>w.id===x.party),pr=projIndex.list.find(z=>z.id===x.proj);return {date:x.date,title:(x.adv?'دفعة على الحساب':'دفعة')+' — '+(p?p.name:'جهة محذوفة'),scope:pr?pr.name:'—',amount:x.paid,box:x.box};}).concat(cash.map(x=>({date:x.date,title:x.kind==='office'?'مصروف المكتب':'سحب المدير',scope:x.kind==='office'?'المكتب':'المدير',amount:x.amount,box:x.box}))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-        return '<div class="glass-panel p-4 overflow-x-auto"><table class="w-full min-w-[560px] text-right text-sm"><thead><tr class="border-b"><th class="p-2">التاريخ</th><th class="p-2">الجهة والبيان</th><th class="p-2">المشروع</th><th class="p-2">المبلغ</th></tr></thead><tbody>'+rows.map(x=>'<tr class="border-b"><td class="p-2">'+esc(x.date)+'</td><td class="p-2">'+esc(x.title)+'</td><td class="p-2">'+esc(x.scope)+'</td><td class="p-2 font-extrabold">'+esc(WS.f(x.amount,x.box))+'</td></tr>').join('')+'</tbody></table></div>';
+        const cash=(G.wcash||[]).filter(x=>!x.void&&x.source==='journal'&&inScope({proj:x.projectId||''})).slice().reverse();
+        const rows=pays.map(x=>{const p=G.workshops.find(w=>w.id===x.party),pr=projIndex.list.find(z=>z.id===x.proj);return {date:x.date,title:(x.adv?'دفعة على الحساب':'سند صرف — دفعة')+' — '+(p?p.name:'جهة محذوفة'),scope:pr?pr.name:'—',amount:x.paid,box:x.box,direction:'صادر'};}).concat(cash.map(x=>{const receipt=x.kind==='in';const pr=projIndex.list.find(z=>z.id===x.projectId);return {date:x.date,title:receipt?'سند قبض — '+(x.from||'قبض نقدي'):x.kind==='office'?'سند صرف — مصروف المكتب':'سند صرف — سحب المدير',scope:receipt?(pr?pr.name:(x.category||'إيراد/قبض')):x.kind==='office'?'المكتب':'المدير',amount:x.amount,box:x.box,direction:receipt?'وارد':'صادر'};})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+        return '<div class="glass-panel p-4 overflow-x-auto"><table class="w-full min-w-[620px] text-right text-sm"><thead><tr class="border-b"><th class="p-2">التاريخ</th><th class="p-2">نوع السند</th><th class="p-2">الجهة والبيان</th><th class="p-2">المشروع</th><th class="p-2">المبلغ</th></tr></thead><tbody>'+rows.map(x=>'<tr class="border-b"><td class="p-2">'+esc(x.date)+'</td><td class="p-2 font-bold '+(x.direction==='وارد'?'text-emerald-500':'text-rose-400')+'">'+esc(x.direction)+'</td><td class="p-2">'+esc(x.title)+'</td><td class="p-2">'+esc(x.scope)+'</td><td class="p-2 font-extrabold '+(x.direction==='وارد'?'text-emerald-500':'')+'">'+(x.direction==='وارد'?'+ ':'− ')+esc(WS.f(x.amount,x.box))+'</td></tr>').join('')+'</tbody></table></div>';
       }
       function render() {
         const root=g('journal-root'); if(!root)return;
         const parties=(G.workshops||[]).map(p=>'<option value="'+esc(p.id)+'">'+(p.kind==='s'?'مورد':'ورشة')+' · '+esc(p.name)+' · '+(p.cur==='USD'?'دولار':'ليرة')+'</option>').join('');
         const projects=projIndex.list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===projIndex.active?'selected':'')+'>'+esc(p.name||'بدون اسم')+'</option>').join('');
-        root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">📒 دفتر اليومية</h2><p class="text-sm text-slate-500">سجّل الصرف من الصندوق الصحيح وحدد الجهة والمشروع مرة واحدة.</p></div><form onsubmit="JOURNAL.add(event)" class="glass-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><h3 class="sm:col-span-2 text-lg font-extrabold">تسجيل حركة صرف</h3><label>التاريخ<input id="journal-date" type="date" required value="'+todayISO()+'" class="w-full mt-1 p-3"></label><label>الصرف من<select id="journal-box" class="w-full mt-1 p-3"><option value="USD">صندوق الدولار ($)</option><option value="SYP">صندوق الليرة السورية</option></select></label><label>الجهة المستفيدة<select id="journal-target" onchange="JOURNAL.targetChanged()" class="w-full mt-1 p-3"><option value="party">ورشة / مورد</option><option value="office">المكتب</option><option value="manager">المدير</option></select></label><label id="journal-advance-wrap">نوع الدفعة<select id="journal-advance" class="w-full mt-1 p-3"><option value="0">دفعة من المستحق</option><option value="1">دفعة على الحساب / سلفة</option></select></label><div id="journal-party-wrap" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3"><label>الورشة أو المورد<select id="journal-party" class="w-full mt-1 p-3">'+parties+'</select></label><label>المحضر / المشروع<select id="journal-project" class="w-full mt-1 p-3">'+projects+'</select></label><label>سعر الصرف (ل.س لكل دولار عند اختلاف العملة)<input id="journal-rate" type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" class="w-full mt-1 p-3"></label></div><label>المبلغ<input id="journal-amount" type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" required class="w-full mt-1 p-3"></label><label class="sm:col-span-2">البيان / سبب الصرف<input id="journal-description" required maxlength="180" class="w-full mt-1 p-3" placeholder="مثلاً: دفعة لأبو عمر عن أعمال نجارة الباطون"></label><button class="sm:col-span-2 rounded-xl bg-blue-700 text-white p-3 font-extrabold">حفظ الحركة وترحيلها للصندوق وحساب الجهة</button></form><h3 class="text-lg font-extrabold">حركات دفتر اليومية</h3>'+table()+'</div>';
+        const receipt=voucherType==='receipt';
+        const switcher='<div class="grid grid-cols-2 gap-2"><button type="button" onclick="JOURNAL.mode(\'receipt\')" class="rounded-xl p-3 font-extrabold '+(receipt?'bg-emerald-600 text-white':'bg-slate-700 text-slate-200')+'">⬇️ سند قبض · وارد</button><button type="button" onclick="JOURNAL.mode(\'payment\')" class="rounded-xl p-3 font-extrabold '+(!receipt?'bg-rose-600 text-white':'bg-slate-700 text-slate-200')+'">⬆️ سند صرف · صادر</button></div>';
+        const common='<label>التاريخ<input id="journal-date" type="date" required value="'+todayISO()+'" class="w-full mt-1 p-3"></label><label>'+(receipt?'إيداع في الصندوق':'الصرف من الصندوق')+'<select id="journal-box" class="w-full mt-1 p-3"><option value="USD">صندوق الدولار ($)</option><option value="SYP">صندوق الليرة السورية</option></select></label>';
+        const receiptFields='<label>الجهة التي ورد منها المبلغ<input id="journal-receipt-from" required maxlength="100" class="w-full mt-1 p-3" placeholder="مثلاً: زبون / مالك المكتب / استرداد من مورد"></label><label>تصنيف القبض<select id="journal-receipt-category" class="w-full mt-1 p-3"><option value="تحصيل من عميل">تحصيل من عميل</option><option value="تمويل / رأس مال">تمويل / رأس مال</option><option value="استرداد مبلغ">استرداد مبلغ</option><option value="إيراد آخر">إيراد آخر</option><option value="إيداع رصيد">إيداع رصيد</option></select></label><label class="sm:col-span-2">المشروع المرتبط (اختياري)<select id="journal-project" class="w-full mt-1 p-3"><option value="">بدون مشروع محدد</option>'+projects+'</select></label>';
+        const paymentFields='<label>الجهة المستفيدة<select id="journal-target" onchange="JOURNAL.targetChanged()" class="w-full mt-1 p-3"><option value="party">ورشة / مورد</option><option value="office">المكتب</option><option value="manager">المدير</option></select></label><label id="journal-advance-wrap">نوع الدفعة<select id="journal-advance" class="w-full mt-1 p-3"><option value="0">دفعة من المستحق</option><option value="1">دفعة على الحساب / سلفة</option></select></label><div id="journal-party-wrap" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3"><label>الورشة أو المورد<select id="journal-party" class="w-full mt-1 p-3">'+parties+'</select></label><label>المحضر / المشروع<select id="journal-project" class="w-full mt-1 p-3">'+projects+'</select></label><label>سعر الصرف (ل.س لكل دولار عند اختلاف العملة)<input id="journal-rate" type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" class="w-full mt-1 p-3"></label></div>';
+        root.innerHTML='<div class="space-y-4"><div><h2 class="text-xl font-extrabold">📒 دفتر اليومية</h2><p class="text-sm text-slate-500">سجّل كل حركة مالية بسند قبض للوارد أو سند صرف للصادر، مع تحديد الصندوق والجهة والبيان.</p></div>'+switcher+'<form onsubmit="JOURNAL.add(event)" class="glass-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><h3 class="sm:col-span-2 text-lg font-extrabold">'+(receipt?'تسجيل سند قبض وارد':'تسجيل سند صرف صادر')+'</h3>'+common+(receipt?receiptFields:paymentFields)+'<label>المبلغ<input id="journal-amount" type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" required class="w-full mt-1 p-3"></label><label class="sm:col-span-2">البيان / سبب '+(receipt?'القبض':'الصرف')+'<input id="journal-description" required maxlength="180" class="w-full mt-1 p-3" placeholder="'+(receipt?'مثلاً: قبض دفعة من الزبون عن الوحدة':'مثلاً: دفعة لأبو عمر عن أعمال نجارة الباطون')+'"></label><button class="sm:col-span-2 rounded-xl '+(receipt?'bg-emerald-700':'bg-rose-700')+' text-white p-3 font-extrabold">حفظ '+(receipt?'سند القبض وإضافة المبلغ للصندوق':'سند الصرف وخصم المبلغ من الصندوق')+'</button></form><h3 class="text-lg font-extrabold">سجل سندات القبض والصرف</h3>'+table()+'</div>';
         if(!G.workshops.length) showToast('لإضافة دفعة لورشة أو مورد، أضف الجهة أولاً من قسم الصندوق والدفعات.','info');
       }
       function targetChanged(){const t=g('journal-target').value, wrap=g('journal-party-wrap'), typ=g('journal-advance'), adv=g('journal-advance-wrap');if(wrap)wrap.style.display=t==='party'?'grid':'none';if(typ)typ.disabled=t!=='party';if(adv)adv.style.display=t==='party'?'':'none';}
@@ -5805,7 +5828,7 @@
         const total=c=>list.filter(x=>x.box===c).reduce((n,x)=>n+(Number(x.amount)||0),0);
         root.innerHTML='<div class="space-y-4"><h2 class="text-xl font-extrabold">🏢 مصاريف المكتب</h2><div class="grid grid-cols-2 gap-3"><div class="glass-panel p-4">مصروفات بالدولار<strong class="block text-xl">'+esc(WS.f(total('USD'),'USD'))+'</strong></div><div class="glass-panel p-4">مصروفات بالليرة<strong class="block text-xl">'+esc(WS.f(total('SYP'),'SYP'))+'</strong></div></div><div class="glass-panel p-4"><h3 class="font-extrabold mb-3">سجل مصاريف المكتب</h3>'+(list.map(x=>'<div class="border-b py-2 text-sm"><b>'+esc(x.date)+'</b> · '+esc(x.note||'مصروف مكتب')+'<span class="float-left font-extrabold">'+esc(WS.f(x.amount,x.box))+'</span></div>').join('')||'<p class="text-slate-500">لا توجد مصاريف مكتب مسجلة.</p>')+'</div></div>';
       }
-      return {add,render,renderOffice,targetChanged};
+      return {add,render,renderOffice,targetChanged,mode};
     })();
     /* ===== محرك الترحيل المحاسبي المزدوج — أساس دفتر اليومية المركزي =====
        لا ينشئ حركة نقدية تلقائياً؛ كل قيد متوازن، وكل تسوية نقدية قيد مستقل.
