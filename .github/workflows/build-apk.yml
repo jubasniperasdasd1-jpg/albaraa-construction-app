@@ -75,6 +75,8 @@ jobs:
           java_dir.mkdir(parents=True, exist_ok=True)
 
           plugin = java_dir / "ApkInstallerPlugin.java"
+          print_plugin = java_dir / "HtmlPrintPlugin.java"
+          print_plugin.write_text(Path("scripts/HtmlPrintPlugin.java").read_text(encoding="utf-8"), encoding="utf-8")
           plugin.write_text("""package com.albaraa.contracting;
 
           import android.content.Intent;
@@ -195,8 +197,15 @@ jobs:
               )
               if "registerPlugin(ApkInstallerPlugin.class)" not in main_text:
                   raise SystemExit("Could not register ApkInstallerPlugin in MainActivity.java")
-              main.write_text(main_text, encoding="utf-8")
-          print("Configured FileProvider, install permission, and ApkInstaller Capacitor bridge.")
+          if "registerPlugin(HtmlPrintPlugin.class)" not in main_text:
+              main_text = main_text.replace(
+                  "registerPlugin(ApkInstallerPlugin.class);",
+                  "registerPlugin(ApkInstallerPlugin.class);\\n        registerPlugin(HtmlPrintPlugin.class);"
+              )
+              if "registerPlugin(HtmlPrintPlugin.class)" not in main_text:
+                  raise SystemExit("Could not register HtmlPrintPlugin in MainActivity.java")
+          main.write_text(main_text, encoding="utf-8")
+          print("Configured FileProvider, APK installer, and native HTML print bridges.")
           PY
 
       - name: Set monotonically increasing Android version
