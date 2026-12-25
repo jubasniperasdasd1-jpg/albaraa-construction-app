@@ -17,7 +17,14 @@
     if (el) el.textContent = message;
   }
 
-  function showUpdate(versionName, currentVersion) {
+  function showUpdate(versionName, currentVersion, releaseNotes) {
+    const notes = (Array.isArray(releaseNotes) ? releaseNotes : [])
+      .map(x => String(x || '').trim())
+      .filter(Boolean)
+      .slice(0, 7);
+    const notesHtml = notes.length
+      ? '<div style="margin-top:16px;text-align:right"><div style="font-size:13px;font-weight:900;color:#fbbf24;margin-bottom:8px">ما الجديد في هذا الإصدار؟</div><ul style="margin:0;padding:0 18px 0 0;color:#e2e8f0;font-size:12px;line-height:1.9">' + notes.map(x => '<li style="padding-right:2px;margin:2px 0">' + x.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</li>').join('') + '</ul></div>'
+      : '<div style="margin-top:16px;padding:12px;border-radius:12px;background:rgba(15,23,42,.65);color:#cbd5e1;font-size:12px;text-align:right">تحسينات عامة وإصلاحات لرفع استقرار التطبيق.</div>';
     if (document.getElementById('albaraa-update-overlay')) return;
     const overlay = document.createElement('div');
     overlay.id = 'albaraa-update-overlay';
@@ -36,6 +43,7 @@
           '<div style="margin-top:8px;padding:12px 14px;border:1px solid rgba(245,158,11,.22);border-radius:14px;background:rgba(245,158,11,.07);display:flex;justify-content:space-between;gap:12px;font-size:12px">' +
             '<span style="color:#cbd5e1">الإصدار الجديد</span><strong style="color:#fbbf24">' + versionName + '</strong>' +
           '</div>' +
+          notesHtml +
         '</div>' +
         '<div style="padding:0 22px 15px"><div style="height:7px;overflow:hidden;border-radius:99px;background:#334155"><div id="albaraa-update-progress" style="height:100%;width:0;background:#f59e0b;transition:width .18s"></div></div><div id="albaraa-update-progress-text" style="font-size:10px;color:#cbd5e1;text-align:center;margin-top:7px" aria-live="polite">سيتم تنزيل التحديث مباشرة إلى جهازك</div></div>' +
         '<div style="display:flex;gap:9px;padding:0 22px 22px">' +
@@ -124,9 +132,14 @@
       }
       releaseAssetUrl = asset.browser_download_url;
       setStatus('يتوفر تحديث جديد: ' + String(release.name || release.tag_name || 'إصدار أحدث'));
+      const releaseNotes = String(release.body || '')
+        .split(/\\r?\\n/)
+        .map(line => line.replace(/^\\s*[-*•]\\s*/, '').trim())
+        .filter(line => line && !/^#/.test(line) && !/^رقم البناء:/.test(line) && !/^تحديث تطبيق مكتب البراء/.test(line));
       showUpdate(
         String(release.name || release.tag_name || 'إصدار أحدث').replace(/[<>]/g, ''),
-        String(local.versionName || local.versionCode || 'الحالي').replace(/[<>]/g, '')
+        String(local.versionName || local.versionCode || 'الحالي').replace(/[<>]/g, ''),
+        releaseNotes
       );
     } catch (e) {
       if (manual) setStatus('تعذر فحص التحديث بسبب الاتصال. يستمر التطبيق بالعمل بشكل طبيعي.');
