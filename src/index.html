@@ -1514,11 +1514,15 @@
     let activeMainTab = 'home';
     const mainTabHistory=[];
     function goBackOneStep(){
+      // أولوية الرجوع: نافذة فرعية داخل الإعدادات، ثم القسم السابق، ثم الرئيسية.
       const detail=document.querySelector('#tab-settings details[open]');
       if(detail){detail.open=false;return true;}
-      const previous=mainTabHistory.length?mainTabHistory.pop():'home';
-      if(previous===activeMainTab)return false;
-      return switchMainTab(previous,{fromHistory:true});
+      while(mainTabHistory.length){
+        const previous=mainTabHistory.pop();
+        if(previous && previous!==activeMainTab) return switchMainTab(previous,{fromHistory:true});
+      }
+      if(activeMainTab!=='home') return switchMainTab('home',{fromHistory:true});
+      return false;
     }
     // السحب من منتصف حافة الشاشة إلى الداخل هو وسيلة الرجوع الوحيدة بين الشاشات.
     (function installEdgeBackGesture(){
@@ -1705,8 +1709,6 @@
 
     function switchMainTab(tab, options = {}) {
       const tabs = ['home', 'journal', 'office', 'purchases', 'materials', 'site-logs', 'alerts', 'cashbox', 'payroll', 'units', 'sales', 'workshops', 'parties', 'projects', 'reports', 'settings'];
-      if(!options.fromHistory&&activeMainTab!==tab)mainTabHistory.push(activeMainTab);
-      if(mainTabHistory.length>80)mainTabHistory.shift();
       if (!tabs.includes(tab)) {
         if (typeof showToast === 'function') showToast('القسم المطلوب غير معروف', 'error');
         return false;
@@ -1716,6 +1718,9 @@
         if (typeof showToast === 'function') showToast('تعذر العثور على شاشة القسم: ' + tab, 'error');
         return false;
       }
+      // لا نسجل انتقالاً غير صالح في سجل الرجوع، ولا نكرر القسم نفسه.
+      if(!options.fromHistory && activeMainTab!==tab) mainTabHistory.push(activeMainTab);
+      if(mainTabHistory.length>80) mainTabHistory.shift();
       if (generalView && ['purchases', 'units', 'sales'].includes(tab)) generalView = false;
       activeMainTab = tab;
       const kpis = document.getElementById('kpi-strip');
@@ -5655,19 +5660,25 @@ const LOCK = (function () {
 window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
 <script>
-/* زر الرجوع في أندرويد: يغلق النافذة المفتوحة، ثم يعود للرئيسية، ثم يخرج من التطبيق */
+/* رجوع أندرويد والسحب يستخدمان مسار رجوع واحداً ويحافظان على تسلسل الصفحات. */
 (function () {
   const cap = window.Capacitor;
   if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !cap.Plugins || !cap.Plugins.App) return;
   cap.Plugins.App.addListener('backButton', () => {
-    const ls = document.getElementById('lock-screen'); if (ls && !ls.classList.contains('hidden')) { cap.Plugins.App.exitApp(); return; }
-    const modals = [['modal-changepw', () => closeModal('modal-changepw')], ['modal-about', () => closeModal('modal-about')], ['pl-modal', () => PL.close()], ['hm-modal', () => HM.close()], ['pj-modal', () => PJ.close()]];
+    const ls = document.getElementById('lock-screen');
+    if (ls && !ls.classList.contains('hidden')) return;
+    const modals = [
+      ['modal-changepw', () => closeModal('modal-changepw')],
+      ['modal-about', () => closeModal('modal-about')],
+      ['pl-modal', () => PL.close()],
+      ['hm-modal', () => HM.close()],
+      ['pj-modal', () => PJ.close()]
+    ];
     for (const [id, close] of modals) {
       const m = document.getElementById(id);
       if (m && !m.classList.contains('hidden')) { close(); return; }
     }
-    if (activeMainTab !== 'home') { switchMainTab('home'); return; }
-    cap.Plugins.App.exitApp();
+    if (!goBackOneStep()) cap.Plugins.App.exitApp();
   });
 })();
 </script>
