@@ -41,6 +41,9 @@ jobs:
       - name: Prepare web application
         run: npm run prepare:web
 
+      - name: Validate report and PDF export paths
+        run: npm run validate:reports
+
       - name: Write app version metadata
         env:
           BUILD_NUMBER: ${{ github.run_number }}
