@@ -102,6 +102,8 @@ const homeCode = html.slice(homeStart, homeEnd);
 assert.ok(homeCode.includes('printStmt()') && homeCode.includes('printDaily()'), 'Home quick report actions must expose direct printer actions.');
 assert.ok(homeCode.includes("exportPrintAreaToPDF('كشف_حساب_"), 'Workshop statement must export directly to PDF.');
 assert.ok(homeCode.includes("exportPrintAreaToPDF('الحركة_اليومية_"), 'Daily movement must export directly to PDF.');
+assert.ok(homeCode.includes('استحقاق فاتورة') && homeCode.includes('دفعة نقدية · صادر'), 'Daily movement PDF must distinguish invoice accruals from actual cash payments.');
+assert.ok(homeCode.includes("'<tbody>' + (rows ||"), 'Daily movement PDF must include actual movement rows.');
 assert.ok(!homeCode.includes("g('hs-out')") && !homeCode.includes('showStmt()') && !homeCode.includes('showDaily()'), 'Home quick reports must not render long in-app report previews.');
 
 const supplierListStart = html.indexOf('function renderSupplierLedger() {');
