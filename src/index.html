@@ -1832,12 +1832,10 @@
     let state = createEmptyState();
     let activeMainTab = 'home';
     const mainTabHistory=[];
-    let supplierLedgerDetailOpen=false;
     function goBackOneStep(){
       // أولوية الرجوع: نافذة فرعية داخل الإعدادات، ثم القسم السابق، ثم الرئيسية.
       const detail=document.querySelector('#tab-settings details[open]');
       if(detail){detail.open=false;return true;}
-      if(activeMainTab==='purchases' && supplierLedgerDetailOpen){supplierLedgerDetailOpen=false;renderSupplierLedger();return true;}
       while(mainTabHistory.length){
         const previous=mainTabHistory.pop();
         if(previous && previous!==activeMainTab) return switchMainTab(previous,{fromHistory:true});
@@ -2744,7 +2742,6 @@
     }
 
     function renderSupplierLedger() {
-      supplierLedgerDetailOpen=false;
       const el = document.getElementById('supplier-ledger-root'); if (!el) return;
       const rows = getSupplierLedgerRows();
       const total = rows.reduce((n,x)=>n+x.total,0), paid = rows.reduce((n,x)=>n+x.paid,0), remaining = rows.reduce((n,x)=>n+x.remaining,0);
@@ -2765,48 +2762,6 @@
               <span class="shrink-0 text-xs font-black ${g.remaining>0?'text-rose-300':'text-emerald-300'}">${formatMoney(g.remaining)} ${g.remaining>0?'متبقي':'مسدد'}</span>
               <button type="button" onclick="printSupplierAccountEncoded('${encodeURIComponent(g.supplier)}')" title="طباعة كشف حساب المورد" aria-label="طباعة كشف حساب المورد" class="shrink-0 w-9 h-9 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-slate-700 grid place-items-center">🖨️</button>
             </div>`).join('')}</div>` : '<div class="text-center text-xs text-slate-500 py-3">لا توجد فواتير مسجلة بعد.</div>'}
-        </div>`;
-    }
-
-    function openSupplierAccountEncoded(value) {
-      try { openSupplierAccount(decodeURIComponent(value)); } catch (e) { showToast('تعذر فتح كشف المورد.', 'error'); }
-    }
-
-    function printSupplierAccountEncoded(value) {
-      try { printSupplierAccount(decodeURIComponent(value)); } catch (e) { showToast('تعذر تجهيز كشف الطباعة.', 'error'); }
-    }
-
-    function openSupplierAccount(supplier) {
-      const group = getSupplierLedgerRows().find(g=>g.supplier===supplier); if (!group) return;
-      supplierLedgerDetailOpen=true;
-      const invoices = [...group.invoices].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-      const body = invoices.map(p=>{
-        const total = Number(p.total)||0, paid = Number(p.paid)||0, rem = Math.max(0,total-paid);
-        const payments = Array.isArray(p.payments)?p.payments:[];
-        const paymentSum = payments.reduce((n,x)=>n+(Number(x.amount)||0),0);
-        const openingPaid = Math.max(0,paid-paymentSum);
-        return `<tr>
-          <td style="padding:8px;border-bottom:1px solid #ddd">${escapeHTML(p.date||'—')}<br><small>استحقاق: ${escapeHTML(p.dueDate||'غير محدد')}</small></td>
-          <td style="padding:8px;border-bottom:1px solid #ddd">${escapeHTML(p.itemName||'فاتورة')}</td>
-          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(total)}</td>
-          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(paid)}</td>
-          <td style="padding:8px;border-bottom:1px solid #ddd;text-align:left">${formatMoney(rem)}</td>
-        </tr>
-        <tr><td colspan="5" style="padding:8px 12px;background:#f8fafc;font-size:12px">
-          <strong>حركات السداد:</strong>
-          ${openingPaid>0?`<div>مدفوع سابقاً (دون تفصيل تاريخي): ${formatMoney(openingPaid)}</div>`:''}
-          ${payments.length?payments.map(x=>`<div>${escapeHTML(x.date||'—')} — ${formatMoney(x.amount)} ${x.note?' · '+escapeHTML(x.note):''}</div>`).join(''):'<div>لا توجد دفعات تفصيلية مسجلة.</div>'}
-        </td></tr>`;
-      }).join('');
-      const root=document.getElementById('supplier-ledger-root');
-      root.innerHTML=`
-        <div class="rounded-xl border border-amber-500/30 bg-slate-950/70 p-3">
-          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div><h3 class="font-black text-amber-300">كشف حساب: ${escapeHTML(supplier)}</h3><p class="text-[10px] text-slate-400">عدد الفواتير: ${invoices.length}</p></div>
-            <div class="flex gap-2"><button onclick="printSupplierAccountEncoded('${encodeURIComponent(supplier)}')" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
-          </div>
-          <div class="flex flex-wrap gap-3 text-xs mb-3"><span>الفواتير: <b class="text-amber-300">${formatMoney(group.total)}</b></span><span>المدفوع: <b class="text-emerald-300">${formatMoney(group.paid)}</b></span><span>المتبقي: <b class="text-rose-300">${formatMoney(group.remaining)}</b></span></div>
-          <div class="overflow-x-auto"><table class="w-full text-right text-[11px] min-w-[560px]"><thead><tr class="text-slate-400 bg-slate-900"><th class="p-2">التاريخ</th><th class="p-2">الفاتورة</th><th class="p-2">الإجمالي</th><th class="p-2">المدفوع</th><th class="p-2">المتبقي</th></tr></thead><tbody>${body}</tbody></table></div>
         </div>`;
     }
 
