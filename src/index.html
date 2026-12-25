@@ -6241,7 +6241,7 @@
     const HM = (() => {
       const g = id => document.getElementById(id);
       const TK = 'albaraa_home_theme';
-      let theme = 'light', lastPrint = null;
+      let theme = 'light';
       try { theme = localStorage.getItem(TK) === 'dark' ? 'dark' : 'light'; } catch (e) { }
       const r2 = n => Math.round((+n + Number.EPSILON) * 100) / 100;
       const fm = (n, c) => WS.f(n, c);
@@ -6357,44 +6357,75 @@
         close() { g('hm-modal').classList.add('hidden'); },
         stmt(pid) {
           if (!G.workshops.length) return showToast('أضف ورشة أولًا من تبويب الورشات', 'warn');
-          M(`<h2 class="text-base font-extrabold text-amber-300 mb-3">📄 كشف حساب ورشة</h2><div class="grid grid-cols-2 gap-2"><select id="hs-p" onchange="HM.showStmt()" class="hm-inp">${G.workshops.map(p => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('')}</select><select id="hs-s" onchange="HM.showStmt()" class="hm-inp"><option value="all">كل المحاضر</option>${projIndex.list.map(pj => `<option value="${pj.id}">${escapeHTML(pj.name || 'بدون اسم')}</option>`).join('')}</select></div><div id="hs-out" class="mt-3"></div>`);
+          M('<div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-base font-extrabold text-amber-300">كشف حساب ورشة</h2><button type="button" onclick="HM.printStmt()" title="طباعة كشف الحساب PDF" aria-label="طباعة كشف الحساب PDF" class="shrink-0 w-10 h-10 rounded-xl bg-amber-500 text-slate-950 grid place-items-center text-lg">🖨️</button></div>' +
+            '<div class="space-y-3">' +
+            '<label class="block text-xs text-slate-400">اختر الورشة<select id="hs-p" class="hm-inp mt-1 w-full">' +
+            G.workshops.map(p => '<option value="' + escapeHTML(p.id) + '">' + escapeHTML(p.name) + '</option>').join('') +
+            '</select></label>' +
+            '<label class="block text-xs text-slate-400">نطاق الكشف<select id="hs-s" class="hm-inp mt-1 w-full"><option value="all">كل المحاضر</option>' +
+            projIndex.list.map(pj => '<option value="' + escapeHTML(pj.id) + '">' + escapeHTML(pj.name || 'بدون اسم') + '</option>').join('') +
+            '</select></label><p class="text-[11px] text-slate-500">اضغط رمز الطابعة لإنشاء PDF مباشرة. لن يتم عرض صفحات الكشف داخل القسم.</p></div>');
           if (pid && g('hs-p')) g('hs-p').value = pid;
-          HM.showStmt();
         },
-        showStmt() {
-          const p = G.workshops.find(x => x.id === g('hs-p').value); if (!p) return;
-          const scope = g('hs-s').value, s = stmtHtml(p, scope);
+        printStmt() {
+          const p = G.workshops.find(x => x.id === (g('hs-p') && g('hs-p').value));
+          if (!p) return showToast('اختر الورشة أولاً.', 'warn');
+          const scope = (g('hs-s') && g('hs-s').value) || 'all';
+          const data = stmtHtml(p, scope);
           const scopeTxt = scope === 'all' ? 'كل المحاضر' : pname(scope);
-          const tr = s.rows.map(e => `<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:4px">${e.d}${e.tm ? '<div style="color:#64748b;font-size:11px">' + fmtTime(e.tm) + '</div>' : ''}</td><td style="padding:4px">${escapeHTML(e.t)}<div style="color:#64748b;font-size:11px">${escapeHTML(pname(e.pj))}</div></td><td style="padding:4px">${e.dr ? fm(e.dr, s.cur) : ''}</td><td style="padding:4px">${e.cr ? fm(e.cr, s.cur) : ''}</td><td style="padding:4px;font-weight:700">${fm(e.run, s.cur)}</td></tr>`).join('');
-          const table = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#e2e8f0"><th style="padding:4px">التاريخ</th><th style="padding:4px">البيان</th><th style="padding:4px">استحقاق</th><th style="padding:4px">مدفوع</th><th style="padding:4px">المتبقي</th></tr></thead><tbody>${tr || '<tr><td colspan="5" style="padding:8px">لا توجد حركات</td></tr>'}</tbody><tfoot><tr style="background:#f1f5f9;font-weight:800"><td colspan="2" style="padding:4px">الإجمالي</td><td style="padding:4px">${fm(s.dr, s.cur)}</td><td style="padding:4px">${fm(s.cr, s.cur)}</td><td style="padding:4px">${fm(s.bal, s.cur)}</td></tr></tfoot></table>`;
-          const head = `<div dir="rtl" style="font-family:Cairo,sans-serif;color:#0f172a"><h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">كشف حساب: ${escapeHTML(p.name)}</h3><div style="font-size:12px;color:#475569;margin-bottom:8px">النطاق: ${escapeHTML(scopeTxt)} · الأرقام بعملة الاتفاق · بتاريخ ${todayISO()}</div>`;
-          lastPrint = { html: head + table + '</div>', name: `كشف_حساب_${p.name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${todayISO()}.pdf` };
-          g('hs-out').innerHTML = `<div style="background:#fff;border-radius:12px;padding:10px;overflow-x:auto">${head + table}</div></div><button onclick="HM.pdf()" class="w-full mt-3 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold">📄 تصدير PDF</button>`;
+          const rows = data.rows.map(e => '<tr>' +
+            '<td>' + escapeHTML(e.d || '') + (e.tm ? '<div style="font-size:10px;color:#64748b">' + fmtTime(e.tm) + '</div>' : '') + '</td>' +
+            '<td>' + escapeHTML(e.t || '') + '<div style="font-size:10px;color:#64748b">' + escapeHTML(pname(e.pj)) + '</div></td>' +
+            '<td>' + (e.dr ? fm(e.dr, data.cur) : '—') + '</td>' +
+            '<td>' + (e.cr ? fm(e.cr, data.cur) : '—') + '</td>' +
+            '<td>' + fm(e.run, data.cur) + '</td></tr>').join('');
+          const html = '<div dir="rtl" style="font-family:Cairo,Tahoma,Arial,sans-serif;color:#172033;line-height:1.7">' +
+            '<h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">كشف حساب: ' + escapeHTML(p.name) + '</h3>' +
+            '<p style="font-size:12px;color:#475569">النطاق: ' + escapeHTML(scopeTxt) + ' · العملة: ' + escapeHTML(data.cur) + ' · التاريخ: ' + todayISO() + '</p>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:14px;margin:12px 0;font-weight:700">' +
+            '<span>الاستحقاق: ' + fm(data.dr, data.cur) + '</span><span>المدفوع: ' + fm(data.cr, data.cur) + '</span><span>الرصيد المتبقي: ' + fm(data.bal, data.cur) + '</span></div>' +
+            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px"><thead><tr><th>التاريخ</th><th>البيان / المحضر</th><th>استحقاق</th><th>مدفوع</th><th>المتبقي</th></tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="5">لا توجد حركات في النطاق المحدد.</td></tr>') + '</tbody>' +
+            '<tfoot><tr><td colspan="2"><b>الإجمالي</b></td><td><b>' + fm(data.dr, data.cur) + '</b></td><td><b>' + fm(data.cr, data.cur) + '</b></td><td><b>' + fm(data.bal, data.cur) + '</b></td></tr></tfoot></table></div>';
+          const area = g('print-area');
+          if (!area) return showToast('تعذر تجهيز مساحة الطباعة.', 'error');
+          area.innerHTML = html;
+          exportPrintAreaToPDF('كشف_حساب_' + String(p.name).replace(/[\\/:*?"<>|\s]+/g, '_') + '_' + todayISO() + '.pdf');
         },
         daily() {
-          M(`<h2 class="text-base font-extrabold text-amber-300 mb-3">📅 الحركة اليومية</h2><input id="hd-d" type="date" value="${todayISO()}" onchange="HM.showDaily()" class="hm-inp"><div id="hd-out" class="mt-3"></div>`);
-          HM.showDaily();
+          M('<h2 class="text-base font-extrabold text-amber-300 mb-3">الحركة اليومية</h2>' +
+            '<div class="flex items-end gap-2"><label class="block flex-1 text-xs text-slate-400">تاريخ الحركة<input id="hd-d" type="date" value="' + todayISO() + '" class="hm-inp mt-1 w-full"></label>' +
+            '<button type="button" onclick="HM.printDaily()" title="طباعة الحركة اليومية PDF" aria-label="طباعة الحركة اليومية PDF" class="shrink-0 w-11 h-11 rounded-xl bg-amber-500 text-slate-950 grid place-items-center text-lg">🖨️</button></div>' +
+            '<p class="text-[11px] text-slate-500 mt-2">سيتم إنشاء PDF للحركة في التاريخ المحدد دون عرض تقرير طويل داخل التطبيق.</p>');
         },
-        showDaily() {
-          const d = g('hd-d').value; if (!d) return;
-          const inv = live(G.winv).filter(x => x.date === d), pay = live(G.wpay).filter(x => x.date === d), cash = live(G.wcash).filter(x => x.date === d);
-          const tp = x => x.time ? '🕒 ' + fmtTime(x.time) + ' · ' : '';
+        printDaily() {
+          const d = (g('hd-d') && g('hd-d').value) || todayISO();
+          const inv = live(G.winv).filter(x => x.date === d);
+          const pay = live(G.wpay).filter(x => x.date === d);
+          const cash = live(G.wcash).filter(x => x.date === d);
+          const tp = x => x.time ? ' · ' + fmtTime(x.time) : '';
           const byT = (x, y) => (x.time || '').localeCompare(y.time || '');
-          const li = (t, sub) => `<div style="padding:5px 0;border-bottom:1px solid #cbd5e1;font-size:12px">${t}<div style="color:#64748b;font-size:11px">${sub}</div></div>`;
           const rows = [
-            ...inv.slice().sort(byT).map(x => li(`🧾 ${escapeHTML(wname(x.party))} — استحقاق <b>${fm(x.amount, wcur(x.party))}</b>`, tp(x) + escapeHTML(pname(x.proj)) + (x.desc ? ' · ' + escapeHTML(x.desc) : ''))),
-            ...pay.slice().sort(byT).map(x => li(`${x.adv ? '🤝' : '💵'} ${escapeHTML(wname(x.party))} — ${x.adv ? 'سلفة' : 'دفع'} <b>${fm(x.paid, x.box)}</b>`, tp(x) + escapeHTML(pname(x.proj)) + (x.rate ? ' · سعر ' + x.rate + ' · يعادل ' + fm(x.eq, wcur(x.party)) : ''))),
-            ...cash.slice().sort(byT).map(x => li(`${x.kind === 'in' ? '⬇️ إيداع' : x.kind === 'dir' ? '👤 سحب المدير' : '🔄 تحويل صرف'} <b>${fm(x.amount, x.box)}</b>${x.kind === 'xfer' ? ' ← ' + fm(x.toAmt, x.to) : ''}`, tp(x) + escapeHTML(x.note || ''))),
+            ...inv.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>استحقاق — ' + escapeHTML(wname(x.party)) + '<div>' + escapeHTML(pname(x.proj)) + (x.desc ? ' · ' + escapeHTML(x.desc) : '') + '</div></td><td>استحقاق</td><td>' + fm(x.amount, wcur(x.party)) + '</td><td>—</td></tr>'),
+            ...pay.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>' + escapeHTML(wname(x.party)) + ' — ' + (x.adv ? 'سلفة' : 'دفعة') + '<div>' + escapeHTML(pname(x.proj)) + (x.note ? ' · ' + escapeHTML(x.note) : '') + '</div></td><td>' + (x.adv ? 'سلفة' : 'دفعة') + '</td><td>—</td><td>' + fm(x.paid, x.box) + '</td></tr>'),
+            ...cash.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>' + escapeHTML(x.note || '') + '</td><td>' + (x.kind === 'in' ? 'قبض / إيداع' : x.kind === 'dir' ? 'سحب المدير' : x.kind === 'office' ? 'مصروف المكتب' : 'تحويل عملة') + '</td><td>' + (x.kind === 'in' || x.kind === 'xfer' ? fm(x.kind === 'xfer' ? x.toAmt : x.amount, x.kind === 'xfer' ? x.to : x.box) : '—') + '</td><td>' + (x.kind === 'in' ? '—' : fm(x.amount, x.box)) + '</td></tr>')
           ].join('');
-          const tot = ['USD', 'SYP'].map(c => `<div style="font-size:12px"><b>${c === 'USD' ? 'الدولار' : 'الليرة'}:</b> مدفوع للورشات ${fm(sum(pay.filter(x => x.box === c), x => x.paid), c)} · سحب المدير ${fm(sum(cash.filter(x => x.kind === 'dir' && x.box === c), x => x.amount), c)} · إيداع ${fm(sum(cash.filter(x => x.kind === 'in' && x.box === c), x => x.amount), c)}</div>`).join('');
-          const html = `<div dir="rtl" style="font-family:Cairo,sans-serif;color:#0f172a"><h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">الحركة اليومية — ${d}</h3><div style="margin:6px 0">${tot}</div>${rows || '<div style="padding:8px">لا توجد حركات في هذا اليوم</div>'}<div style="font-size:11px;color:#64748b;margin-top:6px">يشمل حركات الورشات والصندوقين فقط (لا تشمل تبويب المشتريات القديم).</div></div>`;
-          lastPrint = { html, name: `الحركة_اليومية_${d}.pdf` };
-          g('hd-out').innerHTML = `<div style="background:#fff;border-radius:12px;padding:10px">${html}</div><button onclick="HM.pdf()" class="w-full mt-3 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold">📄 تصدير PDF</button>`;
-        },
-        pdf() {
-          if (!lastPrint) return;
-          g('print-area').innerHTML = lastPrint.html;
-          exportPrintAreaToPDF(lastPrint.name);
+          const totals = ['USD', 'SYP'].map(c => {
+            const paid = sum(pay.filter(x => x.box === c), x => x.paid);
+            const manager = sum(cash.filter(x => x.kind === 'dir' && x.box === c), x => x.amount);
+            const deposited = sum(cash.filter(x => x.kind === 'in' && x.box === c), x => x.amount);
+            return '<div style="border:1px solid #cbd5e1;padding:8px;border-radius:8px"><b>' + (c === 'USD' ? 'الدولار' : 'الليرة السورية') + '</b><div>مدفوع للورشات: ' + fm(paid, c) + '</div><div>سحب المدير: ' + fm(manager, c) + '</div><div>إيداع: ' + fm(deposited, c) + '</div></div>';
+          }).join('');
+          const html = '<div dir="rtl" style="font-family:Cairo,Tahoma,Arial,sans-serif;color:#172033;line-height:1.7">' +
+            '<h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">الحركة اليومية — ' + escapeHTML(d) + '</h3>' +
+            '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">' + totals + '</div>' +
+            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px"><thead><tr><th>التاريخ</th><th>البيان</th><th>النوع</th><th>الوارد</th><th>الصادر</th></tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="5">لا توجد حركات في هذا اليوم.</td></tr>') + '</tbody></table>' +
+            '<p style="font-size:10px;color:#475569">يشمل حركات الورشات والصندوقين فقط، ولا يشمل تبويب المشتريات القديم.</p></div>';
+          const area = g('print-area');
+          if (!area) return showToast('تعذر تجهيز مساحة الطباعة.', 'error');
+          area.innerHTML = html;
+          exportPrintAreaToPDF('الحركة_اليومية_' + d + '.pdf');
         },
       };
     })();
