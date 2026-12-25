@@ -200,7 +200,7 @@ jobs:
           if "registerPlugin(HtmlPrintPlugin.class)" not in main_text:
               main_text = main_text.replace(
                   "registerPlugin(ApkInstallerPlugin.class);",
-                  "registerPlugin(ApkInstallerPlugin.class);\\n        registerPlugin(HtmlPrintPlugin.class);"
+                  "registerPlugin(ApkInstallerPlugin.class);" + chr(10) + "        registerPlugin(HtmlPrintPlugin.class);"
               )
               if "registerPlugin(HtmlPrintPlugin.class)" not in main_text:
                   raise SystemExit("Could not register HtmlPrintPlugin in MainActivity.java")
