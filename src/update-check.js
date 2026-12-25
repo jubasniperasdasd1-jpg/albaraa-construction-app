@@ -22,8 +22,9 @@
       .map(x => String(x || '').trim())
       .filter(Boolean)
       .slice(0, 7);
+    const escapeNote = value => value.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const notesHtml = notes.length
-      ? '<div style="margin-top:16px;text-align:right"><div style="font-size:13px;font-weight:900;color:#fbbf24;margin-bottom:8px">ما الجديد في هذا الإصدار؟</div><ul style="margin:0;padding:0 18px 0 0;color:#e2e8f0;font-size:12px;line-height:1.9">' + notes.map(x => '<li style="padding-right:2px;margin:2px 0">' + x.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</li>').join('') + '</ul></div>'
+      ? '<div style="margin-top:16px;text-align:right"><div style="font-size:13px;font-weight:900;color:#fbbf24;margin-bottom:8px">ما الجديد في هذا الإصدار؟</div><ul id="albaraa-update-notes-list" style="margin:0;padding:0 18px 0 0;color:#e2e8f0;font-size:12px;line-height:1.85">' + notes.map((x, i) => '<li style="padding-right:2px;margin:2px 0;' + (i >= 3 ? 'display:none;' : '') + '">' + escapeNote(x) + '</li>').join('') + '</ul>' + (notes.length > 3 ? '<button id="albaraa-update-notes-toggle" type="button" aria-expanded="false" style="margin-top:7px;padding:6px 10px;border:1px solid rgba(245,158,11,.35);border-radius:9px;background:rgba(245,158,11,.09);color:#fbbf24;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer">رؤية المزيد (' + (notes.length - 3) + ')</button>' : '') + '</div>'
       : '<div style="margin-top:16px;padding:12px;border-radius:12px;background:rgba(15,23,42,.65);color:#cbd5e1;font-size:12px;text-align:right">تحسينات عامة وإصلاحات لرفع استقرار التطبيق.</div>';
     if (document.getElementById('albaraa-update-overlay')) return;
     const overlay = document.createElement('div');
@@ -31,8 +32,8 @@
     overlay.dir = 'rtl';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.78);backdrop-filter:blur(7px);font-family:Cairo,Tajawal,sans-serif';
     overlay.innerHTML =
-      '<section role="dialog" aria-modal="true" aria-labelledby="albaraa-update-title" style="width:100%;max-width:410px;overflow:hidden;border:1px solid rgba(245,158,11,.38);border-radius:24px;background:linear-gradient(145deg,#17243a,#0f172a 72%);color:#f8fafc;box-shadow:0 24px 80px rgba(0,0,0,.5)">' +
-        '<div style="padding:25px 22px 18px;text-align:center">' +
+      '<section role="dialog" aria-modal="true" aria-labelledby="albaraa-update-title" style="width:100%;max-width:410px;max-height:calc(100dvh - 36px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(245,158,11,.38);border-radius:24px;background:linear-gradient(145deg,#17243a,#0f172a 72%);color:#f8fafc;box-shadow:0 24px 80px rgba(0,0,0,.5)">' +
+        '<div style="padding:20px 22px 12px;text-align:center;min-height:0;overflow-y:auto;overscroll-behavior:contain">' +
           '<div style="width:66px;height:66px;margin:0 auto 15px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.3);font-size:30px">↻</div>' +
           '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#fbbf24;margin-bottom:7px">مكتب البراء للمقاولات</div>' +
           '<h2 id="albaraa-update-title" style="font-size:20px;line-height:1.5;font-weight:900;margin:0 0 7px">يتوفر إصدار جديد من التطبيق</h2>' +
@@ -53,6 +54,16 @@
         '<p style="font-size:10px;color:#94a3b8;text-align:center;margin:-10px 18px 17px">سيتم تثبيت التحديث بموافقتك، ولن تُحذف بياناتك عند التحديث المتوافق.</p>' +
       '</section>';
     document.body.appendChild(overlay);
+    const notesToggle = document.getElementById('albaraa-update-notes-toggle');
+    if (notesToggle) {
+      notesToggle.addEventListener('click', () => {
+        const expanded = notesToggle.getAttribute('aria-expanded') === 'true';
+        const items = overlay.querySelectorAll('#albaraa-update-notes-list li');
+        items.forEach((item, index) => { if (index >= 3) item.style.display = expanded ? 'none' : 'list-item'; });
+        notesToggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        notesToggle.textContent = expanded ? 'رؤية المزيد (' + (notes.length - 3) + ')' : 'عرض أقل';
+      });
+    }
     document.getElementById('albaraa-update-later').addEventListener('click', () => overlay.remove());
     overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
     document.getElementById('albaraa-update-download').addEventListener('click', async event => {
