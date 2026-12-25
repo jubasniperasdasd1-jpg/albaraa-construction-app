@@ -4906,13 +4906,13 @@
       const round = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
       let from = '', to = '';
       function projects() {
-        const list = generalView ? projIndex.list : projIndex.list.filter(p => p.id === projIndex.active);
-        return list.map(pj => {
-          let d = pj.id === projIndex.active ? state : null;
-          if (!d) { try { d = JSON.parse(localStorage.getItem(projKey(pj.id)) || 'null'); } catch (_) {} }
-          d = d && typeof d === 'object' ? d : {};
-          return { id: pj.id, name: pj.name || d.settings?.projectName || 'مشروع بدون اسم', data: d };
-        });
+        return (generalView ? projIndex.list : projIndex.list.filter(p => p.id === projIndex.active))
+          .map(pj => ({ id: pj.id, name: pj.name || 'مشروع بدون اسم' }));
+      }
+      function projectData(pj) {
+        let d = pj.id === projIndex.active ? state : null;
+        if (!d) { try { d = JSON.parse(localStorage.getItem(projKey(pj.id)) || 'null'); } catch (_) {} }
+        return d && typeof d === 'object' ? d : {};
       }
       function inPeriod(date) { const d = String(date || ''); return (!from || d >= from) && (!to || d <= to); }
       function add(map, currency, amount) {
@@ -4920,45 +4920,56 @@
         map[c] = round((map[c] || 0) + num(amount));
       }
       function money(n, c) { return num(n).toLocaleString('en-US', {maximumFractionDigits:2}) + ' ' + c; }
-      function summarize() {
-        const ps = projects();
-        const result = ps.map(p => {
-          const d = p.data, currency = d.settings?.currency || 'غير محددة';
-          const purchases = (Array.isArray(d.purchases) ? d.purchases : []).filter(x => inPeriod(x.date));
-          const units = Array.isArray(d.units) ? d.units : [];
-          const sales = units.filter(u => u && u.sale && inPeriod(u.sale.date));
-          const purchaseByCur = {}, contractByCur = {}, collectedByCur = {}, receivableByCur = {};
-          purchases.forEach(x => add(purchaseByCur, x.currency || currency, x.total));
-          sales.forEach(u => {
-            const c = u.sale.currency || currency, price = num(u.sale.price), paid = getUnitPaid(u);
-            const periodPaid = (Array.isArray(u.sale.payments) ? u.sale.payments : []).filter(pay => inPeriod(pay.date || u.sale.date)).reduce((n,pay) => n + num(pay.amount), 0);
-            add(contractByCur, c, price); add(collectedByCur, c, periodPaid); add(receivableByCur, c, Math.max(0, price-paid));
-          });
-          const entries = (Array.isArray(d.accountingEntries) ? d.accountingEntries : []).filter(e => !e.void && inPeriod(e.date));
-          const ledger = {};
-          entries.forEach(e => {
-            const c = e.currency || currency, x = ledger[c] || (ledger[c] = {count:0,debit:0,credit:0,cost:0,supplier:0,contractor:0,office:0,cash:0});
-            x.count++;
-            (e.lines || []).forEach(l => {
-              x.debit = round(x.debit + num(l.debit)); x.credit = round(x.credit + num(l.credit));
-              if (l.account === '5100') x.cost = round(x.cost + num(l.debit) - num(l.credit));
-              if (l.account === '2100') x.supplier = round(x.supplier + num(l.credit) - num(l.debit));
-              if (l.account === '2200') x.contractor = round(x.contractor + num(l.credit) - num(l.debit));
-              if (l.account === '6100') x.office = round(x.office + num(l.debit) - num(l.credit));
-              if (l.account === '1000') x.cash = round(x.cash + num(l.debit) - num(l.credit));
-            });
-          });
-          return { ...p, currency, purchases, sales, purchaseByCur, contractByCur, collectedByCur, receivableByCur, entries, ledger };
+      function summarizeProject(pj) {
+        const d = projectData(pj), currency = d.settings?.currency || 'غير محددة';
+        const purchases = (Array.isArray(d.purchases) ? d.purchases : []).filter(x => inPeriod(x.date));
+        const units = Array.isArray(d.units) ? d.units : [];
+        const sales = units.filter(u => u && u.sale && inPeriod(u.sale.date));
+        const purchaseByCur = {}, contractByCur = {}, collectedByCur = {}, receivableByCur = {};
+        purchases.forEach(x => add(purchaseByCur, x.currency || currency, x.total));
+        sales.forEach(u => {
+          const c = u.sale.currency || currency, price = num(u.sale.price), paid = getUnitPaid(u);
+          const periodPaid = (Array.isArray(u.sale.payments) ? u.sale.payments : []).filter(pay => inPeriod(pay.date || u.sale.date)).reduce((n,pay) => n + num(pay.amount), 0);
+          add(contractByCur, c, price); add(collectedByCur, c, periodPaid); add(receivableByCur, c, Math.max(0, price-paid));
         });
-        return result;
-      }
+        const entries = (Array.isArray(d.accountingEntries) ? d.accountingEntries : []).filter(e => !e.void && inPeriod(e.date));
+        const ledger = {};
+        entries.forEach(e => {
+          const c = e.currency || currency, x = ledger[c] || (ledger[c] = {count:0,debit:0,credit:0,cost:0,supplier:0,contractor:0,office:0,cash:0});
+          x.count++;
+          (e.lines || []).forEach(l => {
+            x.debit = round(x.debit + num(l.debit)); x.credit = round(x.credit + num(l.credit));
+            if (l.account === '5100') x.cost = round(x.cost + num(l.debit) - num(l.credit));
+            if (l.account === '2100') x.supplier = round(x.supplier + num(l.credit) - num(l.debit));
+            if (l.account === '2200') x.contractor = round(x.contractor + num(l.credit) - num(l.debit));
+            if (l.account === '6100') x.office = round(x.office + num(l.debit) - num(l.credit));
+            if (l.account === '1000') x.cash = round(x.cash + num(l.debit) - num(l.credit));
+          });
+        });
       function pairs(map) {
         const keys = Object.keys(map);
         return keys.length ? keys.map(c => '<span class="inline-block rounded-lg bg-slate-800 px-2 py-1 text-xs font-bold">' + esc(money(map[c],c)) + '</span>').join(' ') : '<span class="text-slate-500">—</span>';
       }
+      let renderToken = 0;
       function render() {
         const root = g('reports-root'); if (!root) return;
-        const data = summarize();
+        const token = ++renderToken;
+        root.innerHTML = '<div class="glass-panel rounded-xl p-5 text-center text-slate-400"><div class="text-2xl mb-2">📊</div><div class="font-bold">جارٍ تجهيز التقرير…</div><div class="text-xs mt-1">يمكنك الرجوع في أي وقت.</div></div>';
+        const list = projects(), data = [];
+        let index = 0;
+        const buildChunk = () => {
+          if (token !== renderToken || activeMainTab !== 'reports') return;
+          const started = Date.now();
+          while (index < list.length && Date.now() - started < 12) {
+            data.push(summarizeProject(list[index++]));
+          }
+          if (index < list.length) { setTimeout(buildChunk, 0); return; }
+          renderResults(data, root, token);
+        };
+        setTimeout(buildChunk, 0);
+      }
+      function renderResults(data, root, token) {
+        if (token !== renderToken || activeMainTab !== 'reports') return;
         const totals = data.reduce((a,p) => {
           a.projects++; a.purchases += p.purchases.length; a.sales += p.sales.length; a.entries += p.entries.length;
           Object.entries(p.purchaseByCur).forEach(([c,v]) => add(a.purchase,c,v));
