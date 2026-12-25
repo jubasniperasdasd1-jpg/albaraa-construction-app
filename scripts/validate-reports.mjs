@@ -91,6 +91,9 @@ assert.ok(html.includes('محرك PDF الأصلي غير جاهز'), 'Android p
 assert.ok(plugin.includes('PrintManager') && plugin.includes('createPrintDocumentAdapter'), 'Native Android PrintManager adapter is missing.');
 assert.ok(plugin.includes('loadDataWithBaseURL'), 'Native print view must resolve local bundled assets.');
 assert.ok(prepare.includes('print-runtime.js'), 'Native print bridge must be bundled into the web assets.');
+assert.ok(html.includes('<script src="biometric-auth.js"></script>'), 'Biometric script tag must close before following scripts.');
+assert.ok(html.includes('<script src="print-runtime.js"></script>'), 'Native PDF runtime must be loaded by the app HTML.');
+assert.ok(html.indexOf('<script src="print-runtime.js"></script>') > html.indexOf('<script src="biometric-auth.js"></script>'), 'Native PDF runtime must load after Capacitor biometric runtime.');
 assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main app script must not be duplicated.');
 assert.equal((html.match(/const REPORTS = \(\(\) => \{/g) || []).length, 1, 'The reports module must not be duplicated.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
