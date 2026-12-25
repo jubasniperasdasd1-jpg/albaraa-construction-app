@@ -2848,6 +2848,7 @@
         (dailyRows || '<tr><td colspan="3">لا توجد دفعات تفصيلية مؤرخة</td></tr>') + '</tbody></table>' +
         legacyNote + '</body></html>');
       applyArabicPrintDefaults(win);
+      win.onload = () => { try { win.print(); } catch (err) { showToast('تعذرت طباعة كشف المورد.','error'); } };
       win.document.close();
     }
 
