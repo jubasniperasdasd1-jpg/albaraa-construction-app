@@ -48,6 +48,7 @@ const supplierCode = html.slice(supplierStart, supplierEnd);
 assert.ok(!supplierCode.includes('unitSaleCurrency(u)'), 'Supplier views must not reference the sales-only unit variable.');
 assert.ok(!supplierCode.includes('$' + '{dailyBody}'), 'Supplier printing must not reference an out-of-scope dailyBody variable.');
 assert.ok(supplierCode.includes('const dailyPayments = new Map()'), 'Supplier statement must build its own dated payment summary.');
+assert.ok(supplierCode.includes('win.onload = () => { try { win.print(); }'), 'Supplier statement must trigger printing after its document is ready.');
 
 const buyerStart = html.indexOf('function printBuyerStatement(unitId) {');
 const buyerEnd = html.indexOf('function printProjectSummary()', buyerStart);
