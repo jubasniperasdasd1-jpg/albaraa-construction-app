@@ -4786,7 +4786,7 @@
       return {
         render() {
           const root = g('pr-root'); if (!root) return;
-          root.innerHTML = '<div class="space-y-3">' + projIndex.list.map(pj => {
+          root.innerHTML = '<div class="space-y-4"><div class="flex items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold">إدارة المشاريع</h2><p class="text-xs text-slate-500 mt-1">إدارة المحاضر والمشاريع المسجلة</p></div><button type="button" onclick="PJ.open()" class="shrink-0 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-sm">＋ مشروع جديد</button></div>' + '<div class="space-y-3">' + projIndex.list.map(pj => {
             const id = pj.id, isA = id === projIndex.active;
             const pays = live(G.wpay).filter(y => (y.proj || 'p1') === id), invs = live(G.winv).filter(i => (i.proj || 'p1') === id);
             const curOf = pid => { const w = G.workshops.find(x => x.id === pid); return w ? w.cur : 'USD'; };
