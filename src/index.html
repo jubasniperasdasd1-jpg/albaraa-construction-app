@@ -5160,7 +5160,7 @@
         const legacyBase=box=>Object.keys(balances).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<=date&&balances[d]?.opening&&balances[d].opening[box]!==undefined&&balances[d].opening[box]!==null&&balances[d].opening[box]!=='').sort()[0];
         const summaries=['USD','SYP'].map(box=>{
           const list=movements.filter(x=>x.box===box),inc=round(list.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0)),out=round(list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0)),net=round(inc-out);
-          const checkpoint=latestActual(box),legacy=legacyBase(box),baseDate=balances.baseDate||legacy||'',rawBase=balances.base&&balances.base[box]!==undefined?num(balances.base[box]):(legacy?num(balances[legacy].opening[box]):null),base=(!baseDate||baseDate<=date)?rawBase:null;
+          const checkpoint=latestActual(box),legacy=legacyBase(box),baseDate=(balances.baseDate&&balances.baseDate[box])||legacy||'',rawBase=balances.base&&balances.base[box]!==undefined?num(balances.base[box]):(legacy?num(balances[legacy].opening[box]):null),base=(!baseDate||baseDate<=date)?rawBase:null;
           const anchor=checkpoint?num(balances[checkpoint].actual[box]):base;
           const carried=anchor===null?null:round(anchor+all.filter(x=>x.box===box&&(checkpoint?x.date>checkpoint:(!baseDate||x.date>=baseDate))).reduce((n,x)=>n+(x.type==='in'?x.amount:-x.amount),0));
           const actual=balances[date]?.actual&&balances[date].actual[box]!==undefined?num(balances[date].actual[box]):null,current=actual===null?carried:actual,variance=actual===null||carried===null?null:round(actual-carried),label=box==='USD'?'صندوق الدولار':'صندوق الليرة السورية';
@@ -5493,7 +5493,7 @@
         if (!G.dailyBalances || typeof G.dailyBalances!=='object') G.dailyBalances={};
         if(kind==='base'){
           G.dailyBalances.base=G.dailyBalances.base||{};
-          if(n===null) { delete G.dailyBalances.base[box]; if(!Object.keys(G.dailyBalances.base).length) delete G.dailyBalances.baseDate; } else { G.dailyBalances.base[box]=round(n); G.dailyBalances.baseDate=date; }
+          if(n===null) { delete G.dailyBalances.base[box]; if(G.dailyBalances.baseDate) delete G.dailyBalances.baseDate[box]; if(!Object.keys(G.dailyBalances.base).length) delete G.dailyBalances.base; } else { G.dailyBalances.base[box]=round(n); G.dailyBalances.baseDate=G.dailyBalances.baseDate||{}; G.dailyBalances.baseDate[box]=date; }
         } else {
           const day=G.dailyBalances[date]||(G.dailyBalances[date]={});
           day.actual=day.actual||{};
