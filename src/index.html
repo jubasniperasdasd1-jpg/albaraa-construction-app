@@ -4108,6 +4108,23 @@
       const f = computeFinancials();
       const area = document.getElementById('print-area');
       const soldUnits = state.units.filter(u => u.sale);
+      // Keep sales totals separated by each contract's agreed currency.
+      const saleTotals = {
+        USD: { contracts: 0, collected: 0, receivable: 0 },
+        SYP: { contracts: 0, collected: 0, receivable: 0 }
+      };
+      soldUnits.forEach(u => {
+        const currency = unitSaleCurrency(u);
+        saleTotals[currency].contracts += Number(u.sale.price) || 0;
+        saleTotals[currency].collected += getUnitPaid(u);
+        saleTotals[currency].receivable += getUnitRemaining(u);
+      });
+      const saleTotalText = key => ['USD','SYP']
+        .filter(currency => Math.abs(saleTotals[currency][key]) > 0.000001)
+        .map(currency => WS.f(saleTotals[currency][key], currency)).join(' · ') || '—';
+      const recentPurchases = [...state.purchases].sort((a,b) =>
+        String(b.date || '').localeCompare(String(a.date || ''))
+      ).slice(0, 30);
       // نفس منطق تكلفة المراحل في لوحة التحكم: تكلفة المواد تُحمّل عند صرفها فقط.
       const stageCosts = {}, stageDirectCosts = {}, stageMaterialCosts = {};
       const linkedStockPurchases = state.purchases.filter(p => p.inventoryMoveId && p.inventoryItemId && Number(p.qty) > 0);
@@ -4157,9 +4174,9 @@
 
           <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:20px; text-align:center; font-size:12px;">
             <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>إجمالي المشتريات</div><strong style="font-size:16px;">${formatMoney(f.totalExpenses)}</strong></div>
-            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>إجمالي عقود البيع</div><strong style="font-size:16px;">${formatMoney(f.totalContracts)}</strong></div>
-            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المقبوض الفعلي</div><strong style="font-size:16px;">${formatMoney(f.totalCollected)}</strong></div>
-            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المتبقي على المشترين</div><strong style="font-size:16px;">${formatMoney(f.totalReceivables)}</strong></div>
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>إجمالي عقود البيع</div><strong style="font-size:16px;">${saleTotalText('contracts')}</strong></div>
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المقبوض الفعلي</div><strong style="font-size:16px;">${saleTotalText('collected')}</strong></div>
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px;"><div>المتبقي على المشترين</div><strong style="font-size:16px;">${saleTotalText('receivable')}</strong></div>
           </div>
 
           <h3 style="font-size:14px;font-weight:800;margin:18px 0 8px;">مراقبة ميزانيات المراحل:</h3>
@@ -4197,7 +4214,7 @@
             </tbody>
           </table>
 
-          <h3 style="font-size:14px; font-weight:800; margin-bottom:8px;">آخر المشتريات والمصاريف (${state.purchases.length} فاتورة):</h3>
+          <h3 style="font-size:14px; font-weight:800; margin-bottom:8px;">أحدث المشتريات والمصاريف (عرض ${recentPurchases.length} من أصل ${state.purchases.length} فاتورة):</h3>
           <table style="width:100%; border-collapse:collapse; font-size:11px;">
             <thead>
               <tr style="background:#f1f5f9;">
@@ -4209,7 +4226,7 @@
               </tr>
             </thead>
             <tbody>
-              ${state.purchases.slice(0, 30).map(p => `
+              ${recentPurchases.map(p => `
                 <tr>
                   <td style="border:1px solid #cbd5e1; padding:6px;">${escapeHTML(p.date)}</td>
                   <td style="border:1px solid #cbd5e1; padding:6px;">${escapeHTML(p.itemName)}</td>
