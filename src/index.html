@@ -3991,7 +3991,7 @@
                   <tr>
                     <td style="border:1px solid #cbd5e1; padding:8px;">${i + 1}</td>
                     <td style="border:1px solid #cbd5e1; padding:8px;">${escapeHTML(p.date)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:8px; font-weight:800;">${formatMoney(p.amount)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:8px; font-weight:800;">${WS.f(p.amount,unitSaleCurrency(u))}</td>
                     <td style="border:1px solid #cbd5e1; padding:8px;">${escapeHTML(p.note || '—')}</td>
                   </tr>
                 `).join('')
