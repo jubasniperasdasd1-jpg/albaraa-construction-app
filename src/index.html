@@ -4394,27 +4394,53 @@
         const style = doc.createElement('style');
         style.setAttribute('data-albaraa-arabic-print', 'true');
         style.textContent = `
-          @page { margin: 12mm; }
-          html, body { direction: rtl !important; text-align: right !important; }
-          body, body * { font-family: 'Cairo','Tajawal',Tahoma,Arial,sans-serif !important;
-            letter-spacing: normal !important; font-kerning: normal !important;
-            font-variant-ligatures: contextual !important; }
-          body { line-height: 1.7 !important; color: #172033 !important; }
-          h1,h2,h3,h4,p,div,section,article,li,th,td,label { direction: rtl; unicode-bidi: plaintext; }
-          table { direction: rtl !important; border-collapse: collapse !important;
-            width: 100% !important; max-width: 100% !important; table-layout: auto !important; }
-          thead { display: table-header-group; }
-          tr { break-inside: avoid; page-break-inside: avoid; }
-          th,td { text-align: right !important; vertical-align: middle;
-            white-space: normal !important; overflow-wrap: anywhere; word-break: normal; }
-          bdi[dir="ltr"], [dir="ltr"], .tabular-nums { direction: ltr !important;
-            unicode-bidi: isolate !important; }
-          img { max-width: 100% !important; height: auto !important; }
-          @media print { html,body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+          @page { size:A4 portrait; margin:12mm; }
+          html, body { direction:rtl!important; text-align:right!important; }
+          body, body * { font-family:'Cairo','Tajawal',Tahoma,Arial,sans-serif!important;
+            letter-spacing:normal!important; font-kerning:normal!important;
+            font-variant-ligatures:contextual!important; }
+          body { line-height:1.7!important; color:#172033!important; }
+          h1,h2,h3,h4,p,div,section,article,li,th,td,label { direction:rtl!important; unicode-bidi:plaintext; }
+          table { direction:rtl!important; border-collapse:collapse!important;
+            width:100%!important; max-width:100%!important; min-width:0!important; table-layout:fixed!important; }
+          thead { display:table-header-group!important; }
+          tr { break-inside:avoid!important; page-break-inside:avoid!important; }
+          th,td { text-align:right!important; vertical-align:middle!important;
+            white-space:normal!important; overflow-wrap:anywhere!important; word-break:normal!important; }
+          bdi[dir="ltr"], [dir="ltr"], .tabular-nums { direction:ltr!important; unicode-bidi:isolate!important; }
+          img { max-width:100%!important; height:auto!important; }
+          @media print { html,body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
         `;
         doc.head.appendChild(style);
         doc.documentElement.lang = 'ar';
         doc.documentElement.dir = 'rtl';
+
+        // Route every Android popup-based print action through the same native WebView print engine.
+        // This covers supplier, worker, cashbox, financial and site-diary statements consistently.
+        const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+          window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
+          typeof window.AlBaraaPrint.printHtml === 'function');
+        if (nativePrint && !printWindow.__albaraaNativePrintBound) {
+          printWindow.__albaraaNativePrintBound = true;
+          printWindow.print = () => {
+            try {
+              const html = '<!doctype html>' + doc.documentElement.outerHTML;
+              const base = '<base href="file:///android_asset/public/">';
+              const complete = html.includes('<base ') ? html :
+                html.replace(/<head([^>]*)>/i, '<head$1>' + base);
+              const title = (doc.title || 'كشف حساب مكتب البراء').slice(0,100);
+              window.AlBaraaPrint.printHtml({html:complete,paperSize:'A4',jobName:title})
+                .then(() => showToast('تم فتح الطباعة الأصلية. يمكنك اختيار «حفظ كملف PDF».','success'))
+                .catch(err => {
+                  console.error('Native print failed:',err);
+                  showToast('تعذرت الطباعة: '+(err && err.message ? err.message : 'خطأ غير معروف'),'error');
+                });
+            } catch (err) {
+              console.error('Native print preparation failed:',err);
+              showToast('تعذرت تهيئة الطباعة الأصلية.','error');
+            }
+          };
+        }
       } catch (err) { console.warn('Arabic print defaults:', err); }
     }
 
