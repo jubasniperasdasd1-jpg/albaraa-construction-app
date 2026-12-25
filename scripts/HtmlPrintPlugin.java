@@ -88,7 +88,9 @@ public class HtmlPrintPlugin extends Plugin {
         if (!html.toLowerCase().contains("<meta charset=")) {
             html = html.replaceFirst("(?i)<head([^>]*)>", "$0<meta charset=\"utf-8\">");
         }
-        if (!html.toLowerCase().contains("<base ")) {
+        if (html.toLowerCase().contains("<base ")) {
+            html = html.replaceFirst("(?i)<base[^>]*>", "<base href=\"file:///android_asset/public/\">");
+        } else {
             html = html.replaceFirst("(?i)<head([^>]*)>", "$0<base href=\"file:///android_asset/public/\">");
         }
         StringBuilder assets = new StringBuilder();
@@ -136,7 +138,7 @@ public class HtmlPrintPlugin extends Plugin {
                         submitted = true;
                         // Give locally bundled Cairo fonts time to load before PDF layout.
                         view.postDelayed(() -> {
-                        try {
+                            try {
                             PrintManager manager = (PrintManager)
                                 getContext().getSystemService(Context.PRINT_SERVICE);
                             if (manager == null) {
