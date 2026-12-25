@@ -3791,45 +3791,36 @@
         }
       }
 
-      if (!window.html2canvas || !window.jspdf) {
-        showToast('مكتبة PDF لم تُحمَّل، تأكد من الاتصال بالإنترنت', 'error');
+      // Desktop/browser fallback: keep text as real HTML and let the browser print engine shape Arabic.
+      const printWindow = window.open('', '_blank', 'width=1000,height=800');
+      if (!printWindow) {
+        showToast('اسمح بفتح نافذة الطباعة ثم أعد المحاولة.', 'warn');
         return;
       }
-      showToast('جارٍ تجهيز ملف PDF...', 'success');
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed; left:-10000px; top:0; width:794px; background:#ffffff; color:#0f172a; padding:32px; box-sizing:border-box;';
-      host.innerHTML = area.innerHTML;
-      document.body.appendChild(host);
-      try {
-        if (document.fonts && document.fonts.ready) await document.fonts.ready;
-        const canvas = await window.html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-        const pdf = new window.jspdf.jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-        const pageW = 210, pageH = 297;
-        const pxPerPage = Math.floor(canvas.width * (pageH / pageW));
-        let y = 0;
-        let first = true;
-        while (y < canvas.height) {
-          const sliceH = Math.min(pxPerPage, canvas.height - y);
-          const slice = document.createElement('canvas');
-          slice.width = canvas.width;
-          slice.height = sliceH;
-          const ctx = slice.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, slice.width, slice.height);
-          ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-          if (!first) pdf.addPage();
-          pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageW, sliceH * (pageW / canvas.width));
-          first = false;
-          y += sliceH;
+      const inheritedStyles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"],style'))
+        .map(node => {
+          const clone = node.cloneNode(true);
+          if (clone.tagName === 'LINK') clone.href = node.href;
+          return clone.outerHTML;
+        }).join('\\n');
+      const printHtml = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+        escapeHTML(String(filename || 'كشف حساب').replace(/\\.pdf$/i,'')) +
+        '</title>' + inheritedStyles + '<style>@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important;color:#172033!important}#albaraa-statement-print{width:100%;max-width:100%;direction:rtl;text-align:right}#albaraa-statement-print table{width:100%;max-width:100%;min-width:0;table-layout:fixed;border-collapse:collapse}#albaraa-statement-print th,#albaraa-statement-print td{white-space:normal;overflow-wrap:anywhere;word-break:normal;border:1px solid #cbd5e1;padding:6px 5px;text-align:right}</style></head><body><main id="albaraa-statement-print">' +
+        area.innerHTML + '</main></body></html>';
+      printWindow.onload = async () => {
+        try {
+          if (printWindow.document.fonts && printWindow.document.fonts.ready)
+            await printWindow.document.fonts.ready;
+          printWindow.focus();
+          printWindow.print();
+        } catch (err) {
+          console.error('Browser print failed:',err);
+          showToast('تعذرت تهيئة نافذة الطباعة.','error');
         }
-        const ok = await saveFileCompat(filename, pdf.output('blob'), 'application/pdf');
-        if (ok) showToast('تم تجهيز ملف PDF ✓', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('تعذّر إنشاء ملف PDF!', 'error');
-      } finally {
-        host.remove();
-      }
+      };
+      printWindow.document.write(printHtml);
+      applyArabicPrintDefaults(printWindow);
+      printWindow.document.close();
     }
 
     function inspectLocalData() {
