@@ -997,6 +997,8 @@
             <div class="flex flex-wrap gap-2">
               <button onclick="document.getElementById('cp-err').textContent='';['cp-old','cp-new','cp-new2'].forEach(i=>document.getElementById(i).value='');openModal('modal-changepw')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">🔑 تغيير كلمة السر</button>
               <button onclick="LOCK.show()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">🔒 قفل التطبيق الآن</button>
+              <button id="biometric-toggle-btn" onclick="LOCK.toggleBiometric()" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs transition">👆 تفعيل البصمة أو الوجه</button>
+              <p id="biometric-setting-status" class="w-full text-[11px] leading-5 text-slate-400">يمكنك استخدام بصمة الإصبع أو التعرف على الوجه إذا كان جهازك يدعمهما.</p>
             </div>
             </div>
           </details>
@@ -5485,12 +5487,15 @@
   </script>
   <script src="vendor/supabase.js"></script>
   <script src="cloud-sync.js"></script>
+<script src="biometric-auth.js"></script>
 <script src="update-check.js"></script>
 <script>
 /* قفل التطبيق بكلمة سر (تُخزَّن مشفّرة SHA-256 مع salt على الجهاز، ولا تدخل في النسخ الاحتياطية) */
 const LOCK = (function () {
   const K = 'albaraa_lock_v1';
+  const BIO_KEY = 'albaraa_biometric_unlock_v1';
   const $ = id => document.getElementById(id);
+  let biometricBusy = false;
   const hex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   async function hash(pw, salt) {
     const data = new TextEncoder().encode(salt + '|' + pw);
@@ -5508,7 +5513,10 @@ const LOCK = (function () {
     $('lock-hint').classList.toggle('hidden', has);
     $('lock-sub').textContent = has ? 'أدخل كلمة السر للمتابعة' : 'أنشئ كلمة سر لحماية بياناتك';
     $('lock-btn').textContent = has ? 'دخول' : 'حفظ ودخول';
-    setTimeout(() => $('lock-pw').focus(), 50);
+    setTimeout(() => {
+      if (localStorage.getItem(BIO_KEY) === '1') attemptBiometricUnlock();
+      else $('lock-pw').focus();
+    }, 80);
   }
   function hide() { $('lock-screen').classList.add('hidden'); $('lock-screen').classList.remove('flex'); }
   async function submit() {
@@ -5525,6 +5533,63 @@ const LOCK = (function () {
       else { err.textContent = 'كلمة السر غير صحيحة'; $('lock-pw').value = ''; }
     }
   }
+  function updateBiometricSettingUI() {
+    const enabled = localStorage.getItem(BIO_KEY) === '1';
+    const btn = $('biometric-toggle-btn'), status = $('biometric-setting-status');
+    if (btn) btn.textContent = enabled ? 'إيقاف فتح البصمة أو الوجه' : '👆 تفعيل البصمة أو الوجه';
+    if (status) status.textContent = enabled ? 'ميزة الفتح البيومتري مفعّلة على هذا الجهاز. يمكنك دائماً استخدام كلمة السر المحلية.' : 'الميزة اختيارية وتعمل على الأجهزة التي تدعم المصادقة البيومترية الآمنة.';
+  }
+  async function attemptBiometricUnlock() {
+    if (biometricBusy || localStorage.getItem(BIO_KEY) !== '1') return;
+    if (!window.AlBaraaBiometric || !window.Capacitor?.isNativePlatform?.()) { $('lock-pw').focus(); return; }
+    biometricBusy = true;
+    try {
+      const availability = await window.AlBaraaBiometric.checkBiometry();
+      if (!availability || !availability.isAvailable) { $('lock-pw').focus(); return; }
+      await window.AlBaraaBiometric.authenticate({
+        reason: 'فتح تطبيق مكتب البراء للمقاولات',
+        cancelTitle: 'إلغاء',
+        allowDeviceCredential: true,
+        iosFallbackTitle: 'استخدم رمز الجهاز',
+        androidTitle: 'فتح التطبيق',
+        androidSubtitle: 'تحقق من هويتك للمتابعة',
+        androidConfirmationRequired: false
+      });
+      hide();
+    } catch (e) {
+      $('lock-pw').focus();
+    } finally { biometricBusy = false; }
+  }
+  async function toggleBiometric() {
+    const enabled = localStorage.getItem(BIO_KEY) === '1';
+    if (enabled) {
+      localStorage.removeItem(BIO_KEY);
+      updateBiometricSettingUI();
+      if (typeof showToast === 'function') showToast('تم إيقاف فتح التطبيق بالبصمة أو الوجه', 'success');
+      return;
+    }
+    try {
+      if (!get()) throw new Error('أنشئ كلمة سر محلية أولاً قبل تفعيل البصمة.');
+      if (!window.Capacitor?.isNativePlatform?.() || !window.AlBaraaBiometric) throw new Error('المصادقة البيومترية متاحة في نسخة Android المثبتة فقط.');
+      const availability = await window.AlBaraaBiometric.checkBiometry();
+      if (!availability || !availability.isAvailable) throw new Error('لم يتم العثور على بصمة أو تعرّف وجه مسجل وآمن على هذا الجهاز.');
+      await window.AlBaraaBiometric.authenticate({
+        reason: 'تفعيل فتح تطبيق مكتب البراء للمقاولات',
+        cancelTitle: 'إلغاء',
+        allowDeviceCredential: true,
+        iosFallbackTitle: 'استخدم رمز الجهاز',
+        androidTitle: 'تفعيل فتح التطبيق',
+        androidSubtitle: 'أكد هويتك لتفعيل هذه الميزة',
+        androidConfirmationRequired: false
+      });
+      localStorage.setItem(BIO_KEY, '1');
+      updateBiometricSettingUI();
+      if (typeof showToast === 'function') showToast('تم تفعيل فتح التطبيق بالبصمة أو الوجه', 'success');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e.message || 'تعذر تفعيل المصادقة البيومترية', 'error');
+      else if ($('biometric-setting-status')) $('biometric-setting-status').textContent = e.message || 'تعذر تفعيل المصادقة البيومترية.';
+    }
+  }
   async function change() {
     const d = get(), e = $('cp-err'), o = $('cp-old').value, n = $('cp-new').value;
     if (!d || await hash(o, d.salt) !== d.hash) { e.textContent = 'كلمة السر الحالية غير صحيحة'; return; }
@@ -5536,6 +5601,7 @@ const LOCK = (function () {
     if (typeof showToast === 'function') showToast('تم تغيير كلمة السر', 'success');
   }
   document.addEventListener('DOMContentLoaded', () => {
+    updateBiometricSettingUI();
     $('lock-btn').onclick = submit;
     ['lock-pw', 'lock-pw2'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') submit(); }));
     $('lock-cloud-toggle').onclick = () => {
@@ -5556,7 +5622,7 @@ const LOCK = (function () {
     const cap = window.Capacitor;
     if (cap && cap.Plugins && cap.Plugins.App) cap.Plugins.App.addListener('appStateChange', s => { if (!s.isActive) show(); });
   });
-  return { show, change, unlock: hide };
+  return { show, change, unlock: hide, toggleBiometric };
 })();
 window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
