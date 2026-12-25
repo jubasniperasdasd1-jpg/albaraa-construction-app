@@ -1226,7 +1226,7 @@
             <h3 class="text-xs text-slate-400">إدارة قفل التطبيق وكلمة المرور</h3>
             <div class="rounded-xl border border-slate-700 bg-slate-900/50 p-3 space-y-2">
               <label for="lock-timeout" class="block text-xs font-bold text-slate-200">القفل التلقائي للتطبيق</label>
-              <select id="lock-timeout" onchange="LOCK.setTimeout(this.value)" class="w-full rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-sm text-white">
+              <select id="lock-timeout" onchange="LOCK.stageTimeout(this.value)" class="w-full rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-sm text-white">
                 <option value="0">فور الخروج من التطبيق</option>
                 <option value="1">بعد دقيقة</option>
                 <option value="2">بعد دقيقتين</option>
@@ -1234,6 +1234,10 @@
                 <option value="15">بعد ربع ساعة</option>
               </select>
               <p class="text-[11px] leading-5 text-slate-400">إذا عدت قبل انتهاء المهلة، تتابع العمل دون إدخال كلمة السر. يبدأ العد عند انتقال التطبيق إلى الخلفية.</p>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <span id="lock-timeout-status" class="text-[11px] text-slate-400" aria-live="polite">الإعداد الحالي محفوظ.</span>
+                <button type="button" onclick="LOCK.saveTimeout()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">💾 حفظ مدة القفل</button>
+              </div>
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="document.getElementById('cp-err').textContent='';['cp-old','cp-new','cp-new2'].forEach(i=>document.getElementById(i).value='');openModal('modal-changepw')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">🔑 تغيير كلمة السر</button>
@@ -1269,10 +1273,6 @@
               </label>
               <button onclick="loadSampleDemoData()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs transition">
                 ✨ تحميل بيانات تجريبية
-              </button>
-              <button onclick="openConfirmModal('تصفير جميع البيانات؟', 'سيتم حذف جميع المشتريات وعقود البيع والدفعات وإعادة المشروع فارغاً بالكامل. يُنصح بتنزيل نسخة احتياطية أولاً.', resetAllData)"
-                class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-800/70 border border-rose-500/40 text-rose-300 font-bold text-xs transition">
-                🗑️ تصفير المشروع بالكامل
               </button>
             </div>
             <div id="local-data-audit" class="hidden"></div>
@@ -6179,11 +6179,22 @@ const LOCK = (function () {
     function syncTimeoutUI() {
       if (timeoutSelect) timeoutSelect.value = String(selectedTimeout());
     }
-    function setTimeoutMinutes(value) {
+    let pendingTimeout = null;
+    function stageTimeout(value) {
       if (!allowedTimeouts.includes(String(value))) return;
-      localStorage.setItem(TIMEOUT_KEY, String(value));
+      pendingTimeout = String(value);
+      const status = $('lock-timeout-status');
+      if (status) status.textContent = pendingTimeout === String(selectedTimeout()) ? 'لا توجد تغييرات غير محفوظة.' : 'لديك تغيير غير محفوظ؛ اضغط حفظ مدة القفل.';
+    }
+    function saveTimeoutMinutes() {
+      const value = pendingTimeout === null ? String(selectedTimeout()) : pendingTimeout;
+      if (!allowedTimeouts.includes(value)) return;
+      localStorage.setItem(TIMEOUT_KEY, value);
+      pendingTimeout = null;
       syncTimeoutUI();
-      if (typeof showToast === 'function') showToast('تم حفظ مدة القفل التلقائي', 'success');
+      const status = $('lock-timeout-status');
+      if (status) status.textContent = 'تم حفظ مدة القفل بنجاح ✓';
+      if (typeof showToast === 'function') showToast('تم حفظ مدة القفل التلقائي ✓', 'success');
     }
     function markBackground() {
       if (backgroundHandled) return;
@@ -6218,7 +6229,7 @@ const LOCK = (function () {
       backgroundHandled = false;
     }
   });
-  return { show, change, unlock: hide, toggleBiometric, loginWithBiometric: attemptBiometricUnlock, setTimeout: setTimeoutMinutes };
+  return { show, change, unlock: hide, toggleBiometric, loginWithBiometric: attemptBiometricUnlock, stageTimeout, saveTimeout: saveTimeoutMinutes };
 })();
 window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
