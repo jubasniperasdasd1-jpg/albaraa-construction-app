@@ -5147,7 +5147,7 @@
       const num = v => Number(v) || 0;
       const round = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
       let from = '', to = '', dailyDate = todayISO();
-      function dailyReportHtml() {
+      function dailyReportHtml() { // رصيد الصندوق مستمر ويُرحّل تلقائياً بين الأيام
         const date=dailyDate||todayISO(), balances=G.dailyBalances||(G.dailyBalances={});
         const pays=(G.wpay||[]).filter(x=>!x.void&&x.date<=date), cash=(G.wcash||[]).filter(x=>!x.void&&x.date<=date);
         const all=[];
