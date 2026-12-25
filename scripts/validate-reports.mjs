@@ -1,0 +1,64 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { transform } from 'esbuild';
+
+const read = path => fs.readFileSync(path, 'utf8');
+const html = read('src/index.html');
+const plugin = read('scripts/HtmlPrintPlugin.java');
+const prepare = read('scripts/prepare.mjs');
+const workflow = read('.github/workflows/build-apk.yml');
+const pkg = JSON.parse(read('package.json'));
+
+let inlineCount = 0;
+const scriptTag = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi;
+for (const match of html.matchAll(scriptTag)) {
+  const attrs = match[1] || '';
+  const code = match[2] || '';
+  if (/\\bsrc\\s*=/.test(attrs) || !code.trim()) continue;
+  const type = (attrs.match(/\\btype\\s*=\\s*["']([^"']+)["']/i) || [])[1] || '';
+  if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
+  await transform(code, { loader: 'js', target: 'es2020', sourcefile: `src/index.html:inline-${inlineCount + 1}.js` });
+  inlineCount++;
+}
+assert.ok(inlineCount > 0, 'No inline application JavaScript blocks were validated.');
+
+assert.ok(!/html2canvas|jspdf/i.test(html), 'Raster PDF library reference found in app source.');
+assert.ok(!pkg.dependencies?.html2canvas, 'Remove unused html2canvas dependency.');
+assert.ok(!pkg.dependencies?.jspdf, 'Remove unused jsPDF dependency.');
+
+const reportStart = html.indexOf('const REPORTS = (() => {');
+const reportEnd = html.indexOf('const PL = (() => {', reportStart);
+assert.ok(reportStart >= 0 && reportEnd > reportStart, 'REPORTS module boundaries are missing.');
+const reportCode = html.slice(reportStart, reportEnd);
+assert.ok(!/html2canvas|jspdf|toDataURL|toBlob/i.test(reportCode), 'Reports module must not rasterize report content.');
+assert.ok(reportCode.includes('printResult.started !== true'), 'Reports export must verify native print start.');
+assert.ok(reportCode.includes('محرك PDF الأصلي غير متاح'), 'Android reports must fail closed instead of opening a browser.');
+
+const exportStart = html.indexOf('async function exportPrintAreaToPDF(filename) {');
+const exportEnd = html.indexOf('function inspectLocalData()', exportStart);
+assert.ok(exportStart >= 0 && exportEnd > exportStart, 'Shared PDF export function boundaries are missing.');
+const exportCode = html.slice(exportStart, exportEnd);
+assert.ok(!/html2canvas|jspdf|toDataURL|toBlob/i.test(exportCode), 'Statement export must not rasterize text.');
+assert.ok(exportCode.includes('printResult.started !== true'), 'Statement export must verify native print start.');
+
+const supplierStart = html.indexOf('function openPaySupplierModal(id) {');
+const supplierEnd = html.indexOf('function renderPurchasesTable()', supplierStart);
+assert.ok(supplierStart >= 0 && supplierEnd > supplierStart, 'Supplier ledger section is missing.');
+const supplierCode = html.slice(supplierStart, supplierEnd);
+assert.ok(!supplierCode.includes('unitSaleCurrency(u)'), 'Supplier views must not reference the sales-only unit variable.');
+assert.ok(!supplierCode.includes('${dailyBody}'), 'Supplier printing must not reference an out-of-scope dailyBody variable.');
+assert.ok(supplierCode.includes('const dailyPayments = new Map()'), 'Supplier statement must build its own dated payment summary.');
+
+const buyerStart = html.indexOf('function printBuyerStatement(unitId) {');
+const buyerEnd = html.indexOf('function printProjectSummary()', buyerStart);
+const buyerCode = html.slice(buyerStart, buyerEnd);
+assert.ok(buyerCode.includes('Array.isArray(u.sale.payments)'), 'Buyer statement must tolerate legacy sales without payments[].');
+
+assert.ok(html.includes('installAndroidPrintWindowBridge'), 'Android popup print bridge is missing.');
+assert.ok(html.includes('محرك PDF الأصلي غير جاهز'), 'Android popup printing must fail closed.');
+assert.ok(plugin.includes('PrintManager') && plugin.includes('createPrintDocumentAdapter'), 'Native Android PrintManager adapter is missing.');
+assert.ok(plugin.includes('loadDataWithBaseURL'), 'Native print view must resolve local bundled assets.');
+assert.ok(prepare.includes('print-runtime.js'), 'Native print bridge must be bundled into the web assets.');
+assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
+
+console.log(`Report validation passed: ${inlineCount} inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.`);
