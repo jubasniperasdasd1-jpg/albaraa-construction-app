@@ -472,8 +472,6 @@
     </nav>
   </header>
 
-  <!-- زر عودة صغير يظهر داخل الأقسام فقط بعد إخفاء القائمة الرئيسية -->
-  <button id="btn-back-home" onclick="goBackOneStep()" class="hidden no-print fixed top-3 right-3 z-50 px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm shadow-lg" aria-label="رجوع خطوة واحدة">← رجوع</button>
 
   <!-- الشريط المالي التنفيذي (KPI Cards) — ظاهر دائماً -->
   <section id="kpi-strip" class="hidden no-print max-w-[1440px] w-full mx-auto px-3 sm:px-5 pt-4">
@@ -1485,6 +1483,29 @@
     let activeMainTab = 'home';
     const mainTabHistory=[];
     function goBackOneStep(){const d=document.querySelector('#tab-settings details[open]');if(d){d.open=false;return true;}const prev=mainTabHistory.pop()||'home';return switchMainTab(prev,{fromHistory:true});}
+    // سحب من حافة الشاشة إلى الداخل للتنقل خطوة واحدة للخلف.
+    (function installEdgeBackGesture(){
+      let start=null;
+      const edge=28, threshold=76, verticalLimit=90;
+      document.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1)return;
+        const t=e.touches[0], w=window.innerWidth;
+        if(t.clientY<70||t.clientY>window.innerHeight-70)return;
+        if(t.clientX<=edge)start={x:t.clientX,y:t.clientY,side:'left'};
+        else if(t.clientX>=w-edge)start={x:t.clientX,y:t.clientY,side:'right'};
+        else start=null;
+      },{passive:true});
+      document.addEventListener('touchend',e=>{
+        if(!start||!e.changedTouches.length){start=null;return;}
+        const t=e.changedTouches[0],dx=t.clientX-start.x,dy=Math.abs(t.clientY-start.y),ok=dy<verticalLimit&&(start.side==='left'?dx>threshold:dx< -threshold);
+        start=null;
+        if(!ok)return;
+        const active=document.activeElement;
+        if(active&&/INPUT|TEXTAREA|SELECT/.test(active.tagName))return;
+        if(goBackOneStep())e.preventDefault();
+      },{passive:false});
+      document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
+    })();
     let unitsPlanView = 'ground'; // ground | residential | list
     let selectedResFloor = 1;
     let selectedUnitId = 'shop_1';
