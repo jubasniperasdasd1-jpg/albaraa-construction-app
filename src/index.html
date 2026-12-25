@@ -5157,11 +5157,11 @@
         all.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''));
         const movements=all.filter(x=>x.date===date);
         const latestActual=box=>Object.keys(balances).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<date&&balances[d]?.actual&&balances[d].actual[box]!==undefined&&balances[d].actual[box]!==null).sort().pop();
-        const legacyBase=box=>Object.keys(balances).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&balances[d]?.opening&&balances[d].opening[box]!==undefined&&balances[d].opening[box]!==null&&balances[d].opening[box]!=='').sort()[0];
+        const legacyBase=box=>Object.keys(balances).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<=date&&balances[d]?.opening&&balances[d].opening[box]!==undefined&&balances[d].opening[box]!==null&&balances[d].opening[box]!=='').sort()[0];
         const summaries=['USD','SYP'].map(box=>{
           const list=movements.filter(x=>x.box===box),inc=round(list.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0)),out=round(list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0)),net=round(inc-out);
-          const checkpoint=latestActual(box),legacy=legacyBase(box),base=balances.base&&balances.base[box]!==undefined?num(balances.base[box]):(legacy?num(balances[legacy].opening[box]):null);
-          const anchor=checkpoint?num(balances[checkpoint].actual[box]):base, from=checkpoint||'';
+          const checkpoint=latestActual(box),legacy=legacyBase(box),baseDate=balances.baseDate||legacy||'',rawBase=balances.base&&balances.base[box]!==undefined?num(balances.base[box]):(legacy?num(balances[legacy].opening[box]):null),base=(!baseDate||baseDate<=date)?rawBase:null;
+          const anchor=checkpoint?num(balances[checkpoint].actual[box]):base, from=checkpoint||baseDate||'';
           const carried=anchor===null?null:round(anchor+all.filter(x=>x.box===box&&x.date>from).reduce((n,x)=>n+(x.type==='in'?x.amount:-x.amount),0));
           const actual=balances[date]?.actual&&balances[date].actual[box]!==undefined?num(balances[date].actual[box]):null,current=actual===null?carried:actual,variance=actual===null||carried===null?null:round(actual-carried),label=box==='USD'?'صندوق الدولار':'صندوق الليرة السورية';
           const baseField=base===null&&!checkpoint?'<label class="block text-[11px] text-amber-300">الرصيد التأسيسي للصندوق (مرة واحدة)<input type="text" data-money inputmode="decimal" autocomplete="off" oninput="mnyInput(this)" placeholder="الرصيد الموجود حالياً" onchange="REPORTS.dailyBalance(\''+date+'\',\''+box+'\',\'base\',this.value)" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white tabular-nums"></label>':'';
@@ -5493,7 +5493,7 @@
         if (!G.dailyBalances || typeof G.dailyBalances!=='object') G.dailyBalances={};
         if(kind==='base'){
           G.dailyBalances.base=G.dailyBalances.base||{};
-          if(n===null) delete G.dailyBalances.base[box]; else G.dailyBalances.base[box]=round(n);
+          if(n===null) { delete G.dailyBalances.base[box]; if(!Object.keys(G.dailyBalances.base).length) delete G.dailyBalances.baseDate; } else { G.dailyBalances.base[box]=round(n); G.dailyBalances.baseDate=date; }
         } else {
           const day=G.dailyBalances[date]||(G.dailyBalances[date]={});
           day.actual=day.actual||{};
