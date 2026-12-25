@@ -2157,11 +2157,30 @@
 
     function formatSalesCurrencyBreakdown(financials, field) {
       const byCurrency = financials && financials.salesByCurrency || {};
-      return ['USD','SYP'].filter(currency => Number(byCurrency[currency]?.[field]) > 0.000001)
-        .map(currency => {
-          const amount = Number(byCurrency[currency][field]) || 0;
-          const formatted = amount.toLocaleString('en-US', { maximumFractionDigits: 2 });
-          return currency === 'USD' ? formatted + ' 
+      const parts = [];
+      ['USD', 'SYP'].forEach(currency => {
+        const amount = Number(byCurrency[currency] && byCurrency[currency][field]) || 0;
+        if (amount <= 0.000001) return;
+        const formatted = amount.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        parts.push(currency === 'USD' ? formatted + ' $' : formatted + ' ل.س');
+      });
+      return parts.join(' · ') || '—';
+    }
+
+    function formatSalesCollectionRates(financials) {
+      const byCurrency = financials && financials.salesByCurrency || {};
+      const parts = [];
+      ['USD', 'SYP'].forEach(currency => {
+        const bucket = byCurrency[currency];
+        const contracts = Number(bucket && bucket.contracts) || 0;
+        if (contracts <= 0.000001) return;
+        const rate = Math.round(((Number(bucket.collected) || 0) / contracts) * 100);
+        parts.push(currency + ' ' + rate + '%');
+      });
+      return parts.join(' · ') || 'لا توجد عقود مسجلة';
+    }
+
+    function renderKPIsAndHeader() {
       const headerTitle = document.querySelector('#header-office-name > span:first-child');
       if (headerTitle) headerTitle.textContent = 'مكتب البراء للمقاولات';
       const projectBadge = document.getElementById('header-project-badge');
