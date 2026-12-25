@@ -37,8 +37,9 @@
             '<span style="color:#cbd5e1">الإصدار الجديد</span><strong style="color:#fbbf24">' + versionName + '</strong>' +
           '</div>' +
         '</div>' +
+        '<div style="padding:0 22px 15px"><div style="height:7px;overflow:hidden;border-radius:99px;background:#334155"><div id="albaraa-update-progress" style="height:100%;width:0;background:#f59e0b;transition:width .18s"></div></div><div id="albaraa-update-progress-text" style="font-size:10px;color:#cbd5e1;text-align:center;margin-top:7px" aria-live="polite">سيتم تنزيل التحديث مباشرة إلى جهازك</div></div>' +
         '<div style="display:flex;gap:9px;padding:0 22px 22px">' +
-          '<button id="albaraa-update-download" style="flex:1;background:#f59e0b;color:#111827;border:0;border-radius:13px;padding:13px 12px;font-weight:900;font-family:inherit;font-size:13px;cursor:pointer">تنزيل التحديث</button>' +
+          '<button id="albaraa-update-download" style="flex:1;background:#f59e0b;color:#111827;border:0;border-radius:13px;padding:13px 12px;font-weight:900;font-family:inherit;font-size:13px;cursor:pointer">تحديث الآن</button>' +
           '<button id="albaraa-update-later" style="padding:13px 18px;background:#263449;color:#f8fafc;border:1px solid #475569;border-radius:13px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer">لاحقاً</button>' +
         '</div>' +
         '<p style="font-size:10px;color:#94a3b8;text-align:center;margin:-10px 18px 17px">سيتم تثبيت التحديث بموافقتك، ولن تُحذف بياناتك عند التحديث المتوافق.</p>' +
@@ -46,17 +47,32 @@
     document.body.appendChild(overlay);
     document.getElementById('albaraa-update-later').addEventListener('click', () => overlay.remove());
     overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
-    document.getElementById('albaraa-update-download').addEventListener('click', async () => {
-      if (!releaseAssetUrl) return;
-      const cap = window.Capacitor;
+    document.getElementById('albaraa-update-download').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      if (!releaseAssetUrl || button.disabled) return;
+      if (!window.AlBaraaUpdater || typeof window.AlBaraaUpdater.downloadAndInstall !== 'function') {
+        setStatus('ميزة التحديث المباشر غير موجودة في هذه النسخة. يلزم تثبيت إصدار التحديث الأول يدوياً مرة واحدة.');
+        return;
+      }
+      button.disabled = true;
+      button.style.opacity = '.65';
+      button.textContent = 'جارٍ تنزيل التحديث...';
+      const progress = document.getElementById('albaraa-update-progress');
+      const progressText = document.getElementById('albaraa-update-progress-text');
       try {
-        if (cap && cap.Plugins && cap.Plugins.Browser) {
-          await cap.Plugins.Browser.open({ url: releaseAssetUrl });
-        } else {
-          window.open(releaseAssetUrl, '_blank');
-        }
-      } catch (e) {
-        window.open(releaseAssetUrl, '_blank');
+        await window.AlBaraaUpdater.downloadAndInstall(releaseAssetUrl, percent => {
+          if (progress) progress.style.width = percent + '%';
+          if (progressText) progressText.textContent = 'تم تنزيل ' + percent + '%';
+          button.textContent = percent >= 100 ? 'جارٍ فتح مُثبّت Android...' : 'جارٍ التنزيل ' + percent + '%';
+        });
+        button.textContent = 'تم فتح مُثبّت التحديث';
+        if (progressText) progressText.textContent = 'وافق على التثبيت في نافذة Android لإكمال التحديث.';
+      } catch (error) {
+        const message = String(error && error.message || error || 'خطأ غير معروف');
+        setStatus('تعذر تثبيت التحديث: ' + message);
+        button.disabled = false;
+        button.style.opacity = '1';
+        button.textContent = 'إعادة المحاولة';
       }
     });
   }
