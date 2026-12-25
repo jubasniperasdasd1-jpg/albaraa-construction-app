@@ -55,17 +55,22 @@ const buyerEnd = html.indexOf('function printProjectSummary()', buyerStart);
 const buyerCode = html.slice(buyerStart, buyerEnd);
 assert.ok(buyerCode.includes('Array.isArray(u.sale.payments)'), 'Buyer statement must tolerate legacy sales without payments[].');
 
-const financialStart = html.indexOf('function computeFinancials(st = state) {');
-const financialEnd = html.indexOf('function renderKPIsAndHeader()', financialStart);
-assert.ok(financialStart >= 0 && financialEnd > financialStart, 'Financial summary function boundaries are missing.');
-const financialCode = html.slice(financialStart, financialEnd);
-assert.ok(financialCode.includes('salesByCurrency'), 'Buyer contracts must be summarized separately by currency.');
-assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'contracts')"), 'Dashboard contracts must display currency-separated totals.');
-assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'collected')"), 'Dashboard collections must display currency-separated totals.');
-assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'receivables')"), 'Dashboard buyer receivables must display currency-separated totals.');
+const salesTotalsStart = html.indexOf('function getSalesCurrencyTotals(');
+const salesTotalsEnd = html.indexOf('function formatSalesCurrencyBreakdown(', salesTotalsStart);
+assert.ok(salesTotalsStart >= 0 && salesTotalsEnd > salesTotalsStart, 'Currency-aware sales totals helper is missing.');
+const salesTotalsCode = html.slice(salesTotalsStart, salesTotalsEnd);
+assert.ok(salesTotalsCode.includes("unitSaleCurrency(unit, settings)"), 'Sales currency must follow each contract currency.');
+assert.ok(salesTotalsCode.includes('getUnitPaid(unit)'), 'Buyer collections must come from recorded contract payments.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(salesTotals, 'contracts')"), 'Dashboard contracts must display currency-separated totals.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(salesTotals, 'collected')"), 'Dashboard collections must display currency-separated totals.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(salesTotals, 'receivables')"), 'Dashboard buyer receivables must display currency-separated totals.');
+assert.ok(html.includes("formatSalesCollectionRates(salesTotals)"), 'Collection percentages must be calculated separately per currency.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(getSalesCurrencyTotals(), 'receivables')"), 'Buyer balances in cash reports and alerts must be currency-separated.');
+assert.ok(html.includes("WS.box('USD')") && html.includes("WS.box('SYP')"), 'Dashboard cash summary must display both journal cashboxes separately.');
+assert.ok(html.includes('صافي حركات الصندوقين'), 'Dashboard must not label a derived estimate as actual cash balance.');
 
 const projectSummaryStart = html.indexOf('function printProjectSummary() {');
-const projectSummaryEnd = html.indexOf('/* =========================================================================\\n       11.', projectSummaryStart);
+const projectSummaryEnd = html.indexOf('function renderCurrentView()', projectSummaryStart);
 assert.ok(projectSummaryStart >= 0 && projectSummaryEnd > projectSummaryStart, 'Project summary PDF boundaries are missing.');
 const projectSummaryCode = html.slice(projectSummaryStart, projectSummaryEnd);
 assert.ok(projectSummaryCode.includes('const saleTotals = {'), 'Project summary must separate sales totals by contract currency.');
@@ -79,12 +84,15 @@ assert.ok(hmStart >= 0 && hmEnd > hmStart, 'Home dashboard module boundaries are
 const homeCode = html.slice(hmStart, hmEnd);
 assert.ok(homeCode.includes('const salesByCurrency = {};'), 'General dashboard must group sales by contract currency.');
 assert.ok(homeCode.includes('D.salesLines(t => t.col)'), 'General dashboard sales totals must use currency-aware groups.');
+assert.ok(homeCode.includes('getSalesCurrencyTotals(d.units, d.settings)'), 'Each project must use the currencies stored on its own sales contracts.');
 
 assert.ok(html.includes('installAndroidPrintWindowBridge'), 'Android popup print bridge is missing.');
 assert.ok(html.includes('محرك PDF الأصلي غير جاهز'), 'Android popup printing must fail closed.');
 assert.ok(plugin.includes('PrintManager') && plugin.includes('createPrintDocumentAdapter'), 'Native Android PrintManager adapter is missing.');
 assert.ok(plugin.includes('loadDataWithBaseURL'), 'Native print view must resolve local bundled assets.');
 assert.ok(prepare.includes('print-runtime.js'), 'Native print bridge must be bundled into the web assets.');
+assert.equal((html.match(/function renderAll\\(\\)/g) || []).length, 1, 'The main app script must not be duplicated.');
+assert.equal((html.match(/const REPORTS = \\(\\(\\) => \\{/g) || []).length, 1, 'The reports module must not be duplicated.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
 
 console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
