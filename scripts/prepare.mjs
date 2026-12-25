@@ -100,15 +100,15 @@ fs.cpSync(path.join(src, 'files'), path.join(dst, 'files'), { recursive: true })
 const weights = [400, 600, 700, 800, 900];
 weights.forEach(w => copyIf(path.join(src, `${w}.css`), path.join(dst, `${w}.css`)));
 for (const weight of weights) {
-  const cssPath = path.join(src, `${weight}.css`);
+  const cssPath = path.join(src, String(weight) + '.css');
   const css = fs.readFileSync(cssPath, 'utf8');
-  if (!/@font-face/.test(css) || !/U\\+0600|U\\+08A0|U\\+FB50/i.test(css)) {
-    throw new Error(`ملف Cairo لا يحتوي تعريفات الخط العربي للوزن ${weight}.`);
+  if (!/@font-face/.test(css) || !/U\+0600|U\+08A0|U\+FB50/i.test(css)) {
+    throw new Error('ملف Cairo لا يحتوي تعريفات الخط العربي للوزن ' + weight + '.');
   }
-  const fontUrls = [...css.matchAll(/url\\((['"]?)([^)'"]+)\\1\\)/g)].map(match => match[2]);
+  const fontUrls = [...css.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(match => match[2]);
   const arabicFontUrls = fontUrls.filter(url => /cairo.*arabic|arabic.*cairo/i.test(url));
   if (!arabicFontUrls.length || arabicFontUrls.some(url => !fs.existsSync(path.resolve(path.dirname(cssPath), url)))) {
-    throw new Error(`ملفات Cairo العربية غير مكتملة للوزن ${weight}.`);
+    throw new Error('ملفات Cairo العربية غير مكتملة للوزن ' + weight + '.');
   }
 }
 if (!/href="https:\/\/fonts\.googleapis\.com[^>]*"/.test(html)) throw new Error('رابط Google Fonts غير موجود في الواجهة.');
