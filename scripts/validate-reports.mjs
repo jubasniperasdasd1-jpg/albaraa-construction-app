@@ -109,6 +109,8 @@ const supplierListEnd = html.indexOf('function printSupplierAccount(supplier) {'
 assert.ok(supplierListStart >= 0 && supplierListEnd > supplierListStart, 'Supplier ledger boundaries are missing.');
 const supplierListCode = html.slice(supplierListStart, supplierListEnd);
 assert.ok(supplierListCode.includes('printSupplierAccountEncoded('), 'Each supplier must have a direct printer icon action.');
+assert.ok(html.includes('function printSupplierAccountEncoded(value)'), 'Supplier printer action must decode the supplier label safely.');
+assert.ok(html.includes('function printSupplierAccount(supplier)'), 'Supplier PDF renderer must remain available behind the icon.');
 assert.ok(!supplierListCode.includes('openSupplierAccountEncoded('), 'Supplier list must not open the long in-app statement preview.');
 assert.ok(!html.includes('function openSupplierAccount(supplier)'), 'Obsolete in-app supplier statement renderer must be removed.');
 
