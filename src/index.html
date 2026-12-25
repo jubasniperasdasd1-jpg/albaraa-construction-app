@@ -5572,8 +5572,11 @@
 
           const hostRect = host.getBoundingClientRect();
           const hostHeight = Math.max(host.scrollHeight, Math.ceil(hostRect.height));
+          // استخدم محرك المتصفح عبر SVG foreignObject بدلاً من إعادة رسم النص حرفاً حرفاً.
+          // هذا يحافظ على تشكيل الحروف العربية واتجاه BiDi كما يظهران على الشاشة.
           canvas = await window.html2canvas(host, {
             scale:captureScale,
+            foreignObjectRendering:true,
             backgroundColor:'#ffffff',
             useCORS:true,
             allowTaint:false,
