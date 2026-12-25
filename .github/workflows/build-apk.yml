@@ -157,7 +157,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text(encoding="utf-8")
           if "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
-              xml = re.sub(r'(<application\b)', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n\1', xml, count=1)
+              xml = re.sub(r'(<application\b)', lambda match: '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n' + match.group(1), xml, count=1)
           provider = '''        <provider
                       android:name="androidx.core.content.FileProvider"
                       android:authorities="${applicationId}.fileprovider"
