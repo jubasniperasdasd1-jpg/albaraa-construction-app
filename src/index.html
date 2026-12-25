@@ -895,7 +895,7 @@
 
     <section id="tab-parties" class="hidden"><div id="wk-root"></div></section>
     <section id="tab-projects" class="hidden"><div id="pr-root"></div></section>
-    <section id="tab-reports" class="hidden"><div id="reports-root"></div></section>
+    <section id="tab-reports" class="hidden"><div class="sticky top-0 z-30 flex justify-between items-center gap-3 rounded-xl border border-amber-500/30 bg-slate-950/95 p-3 mb-3 shadow-lg"><strong class="text-sm text-white">📊 التقارير والتحليلات</strong><button type="button" onclick="REPORTS.exit()" class="shrink-0 rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-3 text-white font-extrabold text-sm shadow-lg">← خروج من التقرير</button></div><div id="reports-root"></div></section>
 
     <section id="tab-site-logs" class="hidden space-y-4"><div id="site-logs-root"></div></section>
     <section id="tab-alerts" class="hidden space-y-4"><div id="alerts-root"></div></section>
@@ -4996,6 +4996,12 @@
         render();
       }
       function reset() { from=''; to=''; render(); }
+      function exit() {
+        // أوقف أي معالجة متبقية قبل مغادرة التقرير، ثم ارجع للشاشة السابقة.
+        renderToken++;
+        if (!goBackOneStep()) switchMainTab('home', {fromHistory:true});
+        window.scrollTo(0,0);
+      }
       function print() {
         const root=g('reports-root'); if(!root) return;
         const w=window.open('','_blank','width=1100,height=850');
@@ -5003,7 +5009,7 @@
         w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقارير مكتب البراء</title><style>body{font-family:Arial,sans-serif;padding:22px;color:#172033}table{border-collapse:collapse;width:100%;font-size:11px}td,th{border:1px solid #ccc;padding:6px;text-align:right}details{margin:16px 0;border:1px solid #ddd;padding:12px}summary{font-weight:bold}button,input{display:none!important}.text-slate-400,.text-slate-500{color:#555}</style><h1>مكتب البراء للمقاولات — التقارير والتحليلات</h1><p>النطاق: '+(generalView?'كل المشاريع':esc(projIndex.list.find(p=>p.id===projIndex.active)?.name||'المشروع الحالي'))+' · الفترة: '+esc(from||'كل الفترات')+' — '+esc(to||'حتى الآن')+'</p>'+root.innerHTML+'<script>window.onload=()=>window.print();<\/script></html>');
         w.document.close();
       }
-      return {render,filter,reset,print};
+      return {render,filter,reset,print,exit};
     })();
 
     /* ===== مخططات المحاضر: قراءة صورة المخطط وبناء الوحدات تلقائيًا ===== */
