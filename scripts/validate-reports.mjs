@@ -95,4 +95,41 @@ assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main 
 assert.equal((html.match(/const REPORTS = \(\(\) => \{/g) || []).length, 1, 'The reports module must not be duplicated.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
 
+const homeStart = html.indexOf('const HM = (() => {');
+const homeEnd = html.indexOf('function renderAll()', homeStart);
+assert.ok(homeStart >= 0 && homeEnd > homeStart, 'Home print actions module boundaries are missing.');
+const homeCode = html.slice(homeStart, homeEnd);
+assert.ok(homeCode.includes('printStmt()') && homeCode.includes('printDaily()'), 'Home quick report actions must expose direct printer actions.');
+assert.ok(homeCode.includes("exportPrintAreaToPDF('كشف_حساب_"), 'Workshop statement must export directly to PDF.');
+assert.ok(homeCode.includes("exportPrintAreaToPDF('الحركة_اليومية_"), 'Daily movement must export directly to PDF.');
+assert.ok(!homeCode.includes("g('hs-out')") && !homeCode.includes('showStmt()') && !homeCode.includes('showDaily()'), 'Home quick reports must not render long in-app report previews.');
+
+const supplierListStart = html.indexOf('function renderSupplierLedger() {');
+const supplierListEnd = html.indexOf('function printSupplierAccount(supplier) {', supplierListStart);
+assert.ok(supplierListStart >= 0 && supplierListEnd > supplierListStart, 'Supplier ledger boundaries are missing.');
+const supplierListCode = html.slice(supplierListStart, supplierListEnd);
+assert.ok(supplierListCode.includes('printSupplierAccountEncoded('), 'Each supplier must have a direct printer icon action.');
+assert.ok(!supplierListCode.includes('openSupplierAccountEncoded('), 'Supplier list must not open the long in-app statement preview.');
+assert.ok(!html.includes('function openSupplierAccount(supplier)'), 'Obsolete in-app supplier statement renderer must be removed.');
+
+const dailyReportStart = html.indexOf('function dailyReportHtml()');
+const dailyReportEnd = html.indexOf('function projects()', dailyReportStart);
+assert.ok(dailyReportStart >= 0 && dailyReportEnd > dailyReportStart, 'Daily financial report boundaries are missing.');
+const dailyReportCode = html.slice(dailyReportStart, dailyReportEnd);
+assert.ok(dailyReportCode.includes('onclick="REPORTS.printDaily()"'), 'Daily financial report must have a small print action beside its date.');
+assert.ok(dailyReportCode.includes('تفاصيل حركات اليوم'), 'Daily movement detail rows must be collapsible in the app section.');
+
+const dailyPrintStart = html.indexOf('async function printDaily()', dailyReportEnd);
+const dailyPrintEnd = html.indexOf('async function print()', dailyPrintStart);
+assert.ok(dailyPrintStart >= 0 && dailyPrintEnd > dailyPrintStart, 'Daily report PDF action boundaries are missing.');
+const dailyPrintCode = html.slice(dailyPrintStart, dailyPrintEnd);
+assert.ok(dailyPrintCode.includes('exportPrintAreaToPDF('), 'Daily financial report must print directly without showing a preview inside the section.');
+assert.ok(dailyPrintCode.includes("holder.querySelectorAll('details')"), 'Full daily details should be expanded only in the print copy.');
+
+assert.ok(html.includes('title="طباعة التقرير الشامل PDF"'), 'Full reports page must use a compact printer icon.');
+assert.ok(html.includes('title="طباعة التقرير المالي"'), 'Financial report must use a compact printer icon.');
+assert.ok(html.includes('title="طباعة كشف حركة الصندوق"'), 'Cash statement must use a compact printer icon.');
+assert.ok(html.includes('title="طباعة ملخص المشروع PDF"'), 'Project summary must use a compact printer icon.');
+assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main app script must not be duplicated.');
+
 console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
