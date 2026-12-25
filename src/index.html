@@ -4388,7 +4388,7 @@
           doc.head.insertBefore(base, doc.head.firstChild);
         }
         [400, 600, 700, 800, 900].forEach(weight => {
-          const href = 'vendor/cairo/' + weight + '.css';
+          const href = 'vendor/cairo/arabic-' + weight + '.css';
           if (!Array.from(doc.head.querySelectorAll('link[rel="stylesheet"]')).some(link => link.getAttribute('href') === href)) {
             const link = doc.createElement('link');
             link.rel = 'stylesheet';
