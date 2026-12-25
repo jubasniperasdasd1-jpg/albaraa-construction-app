@@ -3447,17 +3447,17 @@
       const date = document.getElementById('pay-date').value || todayISO();
       const amount = parseFloat(mnyUnf(document.getElementById('pay-amount').value)) || 0;
       const note = document.getElementById('pay-note').value.trim();
-      if (amount <= 0) return;
-
-      const payment = { id: genId('pay'), date, amount, note: note || 'دفعة حساب' };
-      const cashTx = CASH.add({date,type:'in',category:'دفعة مشترٍ',description:`دفعة من ${u.sale.buyer || 'مشترٍ'} — ${u.name || 'وحدة'}`,amount,note:payment.note,source:'buyer',sourceId:payment.id});
-      if (cashTx) payment.cashTransactionId = cashTx.id;
-      u.sale.payments.push(payment);
-      saveState();
+      if (!(amount > 0)) return showToast('أدخل مبلغاً صحيحاً.', 'error');
+      if (amount > getUnitRemaining(u) + 0.01) return showToast('مبلغ الدفعة أكبر من المتبقي على المشتري.', 'error');
+      try {
+        WS.recordJournal({type:'receipt',date,box:unitSaleCurrency(u),amount,description:note || 'دفعة حساب',from:u.sale.buyer||'مشتري',category:'تحصيل من عميل',unitId:u.id,projectId:projIndex.active});
+      } catch(err) {
+        return showToast(err.message || 'تعذر تسجيل سند القبض.', 'error');
+      }
       closeModal('modal-add-payment');
       renderKPIsAndHeader();
       renderCurrentView();
-      showToast(`تم قبض ${formatMoney(amount)} من ${u.sale.buyer} ✓`, 'success');
+      showToast('تم تسجيل الدفعة كسند قبض بعملة العقد ✓', 'success');
     }
 
     function deleteBuyerPayment(unitId, payId) {
