@@ -2765,6 +2765,11 @@
         </div>`;
     }
 
+    function printSupplierAccountEncoded(value) {
+      try { printSupplierAccount(decodeURIComponent(value)); }
+      catch (err) { console.error('Supplier statement print failed:', err); showToast('تعذر تجهيز كشف المورد للطباعة.', 'error'); }
+    }
+
     function printSupplierAccount(supplier) {
       const group = getSupplierLedgerRows().find(g => g.supplier === supplier);
       if (!group) return;
