@@ -6268,7 +6268,7 @@
       return {
         general() {
           const cur0 = c => (c === '$' || c === '€') ? c : ' ' + c;
-          const fc = (n, c) => { const k = Math.round(+n || 0), t = Math.abs(k).toLocaleString('en-US'); return (c === '$' || c === '€') ? (k < 0 ? '-' : '') + c + t : (k < 0 ? '-' : '') + t + ' ' + c; };
+          const fc = (n, c) => { const k = Number(n) || 0, t = Math.abs(k).toLocaleString('en-US', { maximumFractionDigits: 2 }); if (c === '$' || c === '€') return (k < 0 ? '-' : '') + c + t; if (c === 'USD') return (k < 0 ? '-' : '') + t + ' $'; if (c === 'SYP') return (k < 0 ? '-' : '') + t + ' ل.س'; return (k < 0 ? '-' : '') + t + ' ' + c; };
           const rows = projIndex.list.map(pj => {
             let d = null;
             if (pj.id === projIndex.active) d = state;
@@ -6277,16 +6277,24 @@
             d = { ...d, purchases: d.purchases || [], capital: d.capital || [] };
             const cur = (d.settings && d.settings.currency) || '$';
             const fin = computeFinancials(d);
+            const salesTotals = getSalesCurrencyTotals(d.units, d.settings);
             const sold = d.units.filter(u => u.sale).length;
-            return { pj, cur, fin, sold, total: d.units.length };
+            return { pj, cur, fin, salesTotals, sold, total: d.units.length };
           });
-          const byCur = {};
+          const purchasesByCurrency = {};
+          const salesByCurrency = {};
           rows.forEach(r => {
-            const t = byCur[r.cur] = byCur[r.cur] || { exp: 0, con: 0, col: 0, rec: 0 };
-            t.exp += r.fin.totalExpenses; t.con += r.fin.totalContracts; t.col += r.fin.totalCollected; t.rec += r.fin.totalReceivables;
+            const purchase = purchasesByCurrency[r.cur] = purchasesByCurrency[r.cur] || { exp: 0 };
+            purchase.exp += r.fin.totalExpenses;
+            ['USD', 'SYP'].forEach(currency => {
+              const values = r.salesTotals[currency];
+              const sale = salesByCurrency[currency] = salesByCurrency[currency] || { con: 0, col: 0, rec: 0 };
+              sale.con += values.contracts; sale.col += values.collected; sale.rec += values.receivables;
+            });
           });
-          const lines = fn => Object.keys(byCur).map(c => `<div class="hm-cv s">${fc(fn(byCur[c]), c)}</div>`).join('') || '<div class="hm-cv s">0</div>';
-          return { rows, fc, lines, byCur, sold: rows.reduce((t, r) => t + r.sold, 0), total: rows.reduce((t, r) => t + r.total, 0) };
+          const lines = fn => Object.keys(purchasesByCurrency).map(c => '<div class="hm-cv s">' + fc(fn(purchasesByCurrency[c]), c) + '</div>').join('') || '<div class="hm-cv s">0</div>';
+          const salesLines = fn => ['USD', 'SYP'].filter(c => Number(fn(salesByCurrency[c])) > 0.000001).map(c => '<div class="hm-cv s">' + fc(fn(salesByCurrency[c]), c) + '</div>').join('') || '<div class="hm-cv s">0</div>';
+          return { rows, fc, lines, salesLines, purchasesByCurrency, salesByCurrency, sold: rows.reduce((t, r) => t + r.sold, 0), total: rows.reduce((t, r) => t + r.total, 0) };
         },
         render() {
           const root = g('hm-root'); if (!root) return;
@@ -6320,7 +6328,7 @@
             ['🏢','المشاريع',String(D.rows.length)],
             ['📐','الوحدات',String(D.total)],
             ['🧱','المشتريات',D.lines(t => t.exp)],
-            ['💰','المبيعات المحصلة',D.lines(t => t.col)]
+            ['💰','المبيعات المحصلة',D.salesLines(t => t.col)]
           ].map(x => `<div class="hm-kpi"><div class="hm-kpi-icon">${x[0]}</div><div class="hm-kpi-value">${x[2]}</div><div class="hm-kpi-label">${x[1]}</div></div>`).join('');
           const sections = [
             ['📒','دفتر اليومية','journal'],['🏢','المكتب ومصاريفه','office'],
