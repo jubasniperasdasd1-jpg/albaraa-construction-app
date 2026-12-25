@@ -6382,10 +6382,20 @@
           const cash = live(G.wcash).filter(x => x.date === d);
           const tp = x => x.time ? ' · ' + fmtTime(x.time) : '';
           const byT = (x, y) => (x.time || '').localeCompare(y.time || '');
+          const cashRows = cash.slice().sort(byT).flatMap(x => {
+            const date = escapeHTML(x.date || '') + tp(x), note = escapeHTML(x.note || '');
+            if (x.kind === 'xfer') return [
+              '<tr><td>' + date + '</td><td>' + (note || 'تحويل إلى الصندوق الآخر') + '</td><td>تحويل صادر</td><td>' + fm(x.amount, x.box) + '</td></tr>',
+              '<tr><td>' + date + '</td><td>' + (note || 'تحويل من الصندوق الآخر') + '</td><td>تحويل وارد</td><td>' + fm(x.toAmt, x.to) + '</td></tr>'
+            ];
+            const kind = x.kind === 'in' ? 'قبض / إيداع' : x.kind === 'dir' ? 'سحب المدير' : x.kind === 'office' ? 'مصروف المكتب' : 'حركة صندوق';
+            const amount = fm(x.amount, x.box);
+            return ['<tr><td>' + date + '</td><td>' + (note || kind) + '</td><td>' + kind + (x.kind === 'in' ? ' · وارد' : ' · صادر') + '</td><td>' + amount + '</td></tr>'];
+          });
           const rows = [
-            ...inv.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>استحقاق — ' + escapeHTML(wname(x.party)) + '<div>' + escapeHTML(pname(x.proj)) + (x.desc ? ' · ' + escapeHTML(x.desc) : '') + '</div></td><td>استحقاق</td><td>' + fm(x.amount, wcur(x.party)) + '</td><td>—</td></tr>'),
-            ...pay.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>' + escapeHTML(wname(x.party)) + ' — ' + (x.adv ? 'سلفة' : 'دفعة') + '<div>' + escapeHTML(pname(x.proj)) + (x.note ? ' · ' + escapeHTML(x.note) : '') + '</div></td><td>' + (x.adv ? 'سلفة' : 'دفعة') + '</td><td>—</td><td>' + fm(x.paid, x.box) + '</td></tr>'),
-            ...cash.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>' + escapeHTML(x.note || '') + '</td><td>' + (x.kind === 'in' ? 'قبض / إيداع' : x.kind === 'dir' ? 'سحب المدير' : x.kind === 'office' ? 'مصروف المكتب' : 'تحويل عملة') + '</td><td>' + (x.kind === 'in' || x.kind === 'xfer' ? fm(x.kind === 'xfer' ? x.toAmt : x.amount, x.kind === 'xfer' ? x.to : x.box) : '—') + '</td><td>' + (x.kind === 'in' ? '—' : fm(x.amount, x.box)) + '</td></tr>')
+            ...inv.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>استحقاق — ' + escapeHTML(wname(x.party)) + '<div>' + escapeHTML(pname(x.proj)) + (x.desc ? ' · ' + escapeHTML(x.desc) : '') + '</div></td><td>استحقاق فاتورة</td><td>' + fm(x.amount, wcur(x.party)) + '</td></tr>'),
+            ...pay.slice().sort(byT).map(x => '<tr><td>' + escapeHTML(x.date || '') + tp(x) + '</td><td>' + escapeHTML(wname(x.party)) + ' — ' + (x.adv ? 'سلفة' : 'دفعة') + '<div>' + escapeHTML(pname(x.proj)) + (x.note ? ' · ' + escapeHTML(x.note) : '') + '</div></td><td>' + (x.adv ? 'سلفة' : 'دفعة نقدية · صادر') + '</td><td>' + fm(x.paid, x.box) + '</td></tr>'),
+            ...cashRows
           ].join('');
           const totals = ['USD', 'SYP'].map(c => {
             const paid = sum(pay.filter(x => x.box === c), x => x.paid);
@@ -6396,8 +6406,8 @@
           const html = '<div dir="rtl" style="font-family:Cairo,Tahoma,Arial,sans-serif;color:#172033;line-height:1.7">' +
             '<h2 style="margin:0">مكتب البراء للمقاولات</h2><h3 style="margin:4px 0">الحركة اليومية — ' + escapeHTML(d) + '</h3>' +
             '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">' + totals + '</div>' +
-            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px"><thead><tr><th>التاريخ</th><th>البيان</th><th>النوع</th><th>الوارد</th><th>الصادر</th></tr></thead>' +
-            '<tbody>' + (rows || '<tr><td colspan="5">لا توجد حركات في هذا اليوم.</td></tr>') + '</tbody></table>' +
+            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px"><thead><tr><th>التاريخ</th><th>البيان</th><th>نوع الحركة</th><th>المبلغ</th></tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="4">لا توجد حركات في هذا اليوم.</td></tr>') + '</tbody></table>' +
             '<p style="font-size:10px;color:#475569">يشمل حركات الورشات والصندوقين فقط، ولا يشمل تبويب المشتريات القديم.</p></div>';
           const area = g('print-area');
           if (!area) return showToast('تعذر تجهيز مساحة الطباعة.', 'error');
