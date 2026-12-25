@@ -5309,7 +5309,14 @@
           const periodPaid = (Array.isArray(u.sale.payments) ? u.sale.payments : []).filter(pay => inPeriod(pay.date || u.sale.date)).reduce((n,pay) => n + num(pay.amount), 0);
           add(contractByCur, c, price); add(collectedByCur, c, periodPaid); add(receivableByCur, c, Math.max(0, price-paid));
         });
-        const entries = (Array.isArray(d.accountingEntries) ? d.accountingEntries : []).filter(e => !e.void && inPeriod(e.date));
+        const allAccountingEntries = Array.isArray(d.accountingEntries) ? d.accountingEntries.filter(e => !e.void) : [];
+        const entries = allAccountingEntries.filter(e => inPeriod(e.date));
+        const postedSourceIds = new Set(allAccountingEntries.map(e => String(e.sourceId || '')).filter(Boolean));
+        const journalMovements = [
+          ...(Array.isArray(d.wcash) ? d.wcash : []),
+          ...(Array.isArray(d.wpay) ? d.wpay : [])
+        ].filter(x => !x.void && x.source === 'journal' && inPeriod(x.date));
+        const unpostedJournal = journalMovements.filter(x => !postedSourceIds.has(String(x.id || ''))).length;
         const ledger = {};
         entries.forEach(e => {
           const c = e.currency || currency, x = ledger[c] || (ledger[c] = {count:0,debit:0,credit:0,cost:0,supplier:0,contractor:0,office:0,cash:0});
@@ -5323,7 +5330,7 @@
             if (l.account === '1000') x.cash = round(x.cash + num(l.debit) - num(l.credit));
           });
         });
-        return { ...pj, name: pj.name || d.settings?.projectName || 'مشروع بدون اسم', data: d, currency, purchases, sales, purchaseByCur, contractByCur, collectedByCur, receivableByCur, entries, ledger };
+        return { ...pj, name: pj.name || d.settings?.projectName || 'مشروع بدون اسم', data: d, currency, purchases, sales, purchaseByCur, contractByCur, collectedByCur, receivableByCur, entries, unpostedJournal, ledger };
       }
       function pairs(map) {
         const keys = Object.keys(map);
@@ -5350,16 +5357,16 @@
       function renderResults(data, root, token) {
         if (token !== renderToken || activeMainTab !== 'reports') return;
         const totals = data.reduce((a,p) => {
-          a.projects++; a.purchases += p.purchases.length; a.sales += p.sales.length; a.entries += p.entries.length;
+          a.projects++; a.purchases += p.purchases.length; a.sales += p.sales.length; a.entries += p.entries.length; a.unpostedJournal += p.unpostedJournal;
           Object.entries(p.purchaseByCur).forEach(([c,v]) => add(a.purchase,c,v));
           Object.entries(p.contractByCur).forEach(([c,v]) => add(a.contract,c,v));
           Object.entries(p.collectedByCur).forEach(([c,v]) => add(a.collected,c,v));
           Object.entries(p.receivableByCur).forEach(([c,v]) => add(a.receivable,c,v));
           return a;
-        }, {projects:0,purchases:0,sales:0,entries:0,purchase:{},contract:{},collected:{},receivable:{}});
+        }, {projects:0,purchases:0,sales:0,entries:0,unpostedJournal:0,purchase:{},contract:{},collected:{},receivable:{}});
         const cards = [
           ['المشاريع ضمن التقرير', totals.projects], ['فواتير المشتريات', totals.purchases],
-          ['عقود البيع', totals.sales], ['القيود المحاسبية', totals.entries]
+          ['عقود البيع', totals.sales], ['القيود المحاسبية', totals.entries], ['حركات اليومية غير المرحلة', totals.unpostedJournal]
         ].map(x => '<div class="glass-panel rounded-xl p-3"><div class="text-xs text-slate-400">' + x[0] + '</div><div dir="ltr" class="text-xl font-black mt-1"><bdi dir="ltr">' + x[1] + '</bdi></div></div>').join('');
         const blocks = data.map(p => {
           const ledgerRows = Object.entries(p.ledger).map(([c,x]) => '<tr class="border-t border-slate-700"><td class="p-2 font-bold">' + esc(c) + '</td><td dir="ltr" class="p-2"><bdi dir="ltr">' + x.count + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.cost,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.supplier,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.contractor,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.office,c)) + '</bdi></td><td dir="ltr" class="p-2"><bdi dir="ltr">' + esc(money(x.cash,c)) + '</bdi></td></tr>').join('');
