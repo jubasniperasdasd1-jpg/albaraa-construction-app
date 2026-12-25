@@ -4765,7 +4765,7 @@
         ids.forEach(id => localStorage.setItem(projKey(id), JSON.stringify(b.projects[id])));
         projIndex = nextIndex;
         localStorage.setItem(PJ_INDEX, JSON.stringify(projIndex));
-        Object.assign(G, { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0 }, b.global || {});
+        Object.assign(G, { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, dailyBalances: {} }, b.global || {});
         localStorage.setItem(GLOBAL_KEY, JSON.stringify(G));
         state = createEmptyState(); loadState(); renderAll();
         showToast('تم استيراد النسخة الكاملة (كل المحاضر) ✓', 'success');
