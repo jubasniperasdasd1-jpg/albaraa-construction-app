@@ -571,6 +571,42 @@
       #tab-home .hm-kpi {min-height:108px;padding:13px}
       #tab-home .hm-section {min-height:66px;padding:11px 9px;font-size:.82rem}
     }
+  
+    /* Header brand contrast — explicit theme-aware colors override legacy V4 title rules. */
+    body[data-app-theme="light"] header#app-header #header-office-name > span:first-child {
+      color:#20242b!important;
+      text-shadow:none!important;
+    }
+    body[data-app-theme="light"] header#app-header #header-office-name + p {
+      color:#697586!important;
+    }
+    body[data-app-theme="dark"] header#app-header {
+      background:linear-gradient(115deg,#172438 0%,#101a29 58%,#151f2e 100%)!important;
+      border-color:#344256!important;
+      box-shadow:0 10px 28px rgba(0,0,0,.28)!important;
+    }
+    body[data-app-theme="dark"] header#app-header #header-office-name > span:first-child {
+      color:#f3f6fb!important;
+      text-shadow:0 1px 12px rgba(224,173,91,.12);
+    }
+    body[data-app-theme="dark"] header#app-header #header-office-name + p {
+      color:#aebccd!important;
+    }
+    body[data-app-theme="dark"] header#app-header .w-11.h-11 {
+      box-shadow:0 5px 16px rgba(224,173,91,.18)!important;
+      border-color:rgba(224,173,91,.55)!important;
+    }
+    body[data-app-theme="dark"] #btn-main-menu {
+      background:#202d3e!important;
+      color:#f3f6fb!important;
+      border-color:#46566b!important;
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      header#app-header #header-office-name > span:first-child {
+        transition:color .2s ease,text-shadow .2s ease;
+      }
+    }
+
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
