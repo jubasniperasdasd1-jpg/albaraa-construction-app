@@ -4884,7 +4884,8 @@
           purchases.forEach(x => add(purchaseByCur, x.currency || currency, x.total));
           sales.forEach(u => {
             const c = u.sale.currency || currency, price = num(u.sale.price), paid = getUnitPaid(u);
-            add(contractByCur, c, price); add(collectedByCur, c, paid); add(receivableByCur, c, Math.max(0, price-paid));
+            const periodPaid = (Array.isArray(u.sale.payments) ? u.sale.payments : []).filter(pay => inPeriod(pay.date || u.sale.date)).reduce((n,pay) => n + num(pay.amount), 0);
+            add(contractByCur, c, price); add(collectedByCur, c, periodPaid); add(receivableByCur, c, Math.max(0, price-paid));
           });
           const entries = (Array.isArray(d.accountingEntries) ? d.accountingEntries : []).filter(e => !e.void && inPeriod(e.date));
           const ledger = {};
@@ -5376,7 +5377,7 @@
             ['👷','العمال والرواتب','payroll'],['🔔','التنبيهات','alerts'],
             ['📦','المواد والمستودعات','materials'],['📐','المخططات وتقسيم الوحدات','units'],
             ['👥','المبيعات وذمم المشترين','sales'],['🏪','الورشات والموردون','parties'],
-            ['📊','التقارير والتحليلات','projects'],['⚙️','الإعدادات والنسخ الاحتياطي','settings']
+            ['📊','التقارير والتحليلات','reports'],['⚙️','الإعدادات والنسخ الاحتياطي','settings']
           ].map(x => `<button class="hm-section" onclick="HM.go('${x[2]}')"><span>${x[1]}</span><span class="hm-section-icon">${x[0]}</span></button>`).join('');
           const list = D.rows.map(r => `<button onclick="PJ.go('${r.pj.id}')" class="hm-section" style="width:100%"><span>${escapeHTML(r.pj.name || 'مشروع بدون اسم')}</span><span class="hm-section-icon">🏢</span></button>`).join('');
           root.innerHTML = `<div class="hm" data-t="light"><div class="hm-top"><div class="hm-pn">لوحة المشاريع</div></div><div class="hm-kpis">${kpis}</div><h2 class="hm-section-title">أقسام النظام</h2><div class="hm-sections">${sections}</div><h2 class="hm-section-title" style="margin-top:24px">المشاريع</h2><div style="display:grid;gap:9px">${list}</div></div>`;
