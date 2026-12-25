@@ -1265,6 +1265,19 @@
       <div id="lock-err" class="text-rose-400 text-xs font-bold mt-2 min-h-[1rem]"></div>
       <button id="lock-btn" class="w-full mt-3 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">دخول</button>
       <p id="lock-hint" class="hidden text-[11px] text-amber-300/90 leading-relaxed mt-4">احفظ كلمة السر جيداً: لا يمكن استرجاعها، ونسيانها يعني مسح بيانات التطبيق وفقدان البيانات غير المنسوخة احتياطياً.</p>
+      <div class="mt-6 border-t border-slate-800 pt-4 text-right">
+        <button type="button" id="lock-cloud-toggle" class="w-full rounded-xl border border-sky-700/70 bg-sky-950/40 px-3 py-3 text-sm font-bold text-sky-200">☁️ تسجيل الدخول بحساب المالك السحابي</button>
+        <div id="lock-cloud-box" class="hidden mt-3 rounded-xl border border-slate-700 bg-slate-900/80 p-3 space-y-2 text-right">
+          <p class="text-[11px] leading-5 text-slate-400">هذا الخيار للاتصال السحابي فقط. يمكنك دائماً فتح التطبيق بكلمة السر المحلية عند انقطاع الإنترنت.</p>
+          <label for="lock-cloud-email" class="block text-xs text-slate-300">البريد الإلكتروني</label>
+          <input id="lock-cloud-email" type="email" autocomplete="username" placeholder="البريد الإلكتروني لحساب المالك" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-3 text-sm text-white text-left" dir="ltr" />
+          <label for="lock-cloud-password" class="block text-xs text-slate-300">كلمة مرور الحساب</label>
+          <input id="lock-cloud-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-3 text-sm text-white text-left" dir="ltr" />
+          <button type="button" id="lock-cloud-login" class="w-full rounded-xl bg-sky-600 px-3 py-3 text-sm font-extrabold text-white">تحقق ودخول</button>
+          <button type="button" id="lock-cloud-reset" class="w-full py-2 text-xs font-bold text-slate-300">نسيت كلمة المرور؟</button>
+          <div id="lock-cloud-status" role="status" aria-live="polite" class="min-h-5 text-xs leading-5 text-slate-300"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -5525,12 +5538,27 @@ const LOCK = (function () {
   document.addEventListener('DOMContentLoaded', () => {
     $('lock-btn').onclick = submit;
     ['lock-pw', 'lock-pw2'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') submit(); }));
+    $('lock-cloud-toggle').onclick = () => {
+      const panel = $('lock-cloud-box');
+      panel.classList.toggle('hidden');
+      $('lock-cloud-toggle').textContent = panel.classList.contains('hidden') ? '☁️ تسجيل الدخول بحساب المالك السحابي' : 'إخفاء تسجيل الدخول السحابي';
+    };
+    $('lock-cloud-login').onclick = () => {
+      if (window.AlBaraaCloud) window.AlBaraaCloud.signInFromLock($('lock-cloud-email').value, $('lock-cloud-password').value);
+      else $('lock-cloud-status').textContent = 'خدمة الاتصال السحابي غير جاهزة. يمكنك الدخول بكلمة السر المحلية.';
+    };
+    $('lock-cloud-reset').onclick = () => {
+      if (window.AlBaraaCloud) window.AlBaraaCloud.requestPasswordResetFromLock($('lock-cloud-email').value);
+      else $('lock-cloud-status').textContent = 'خدمة الاتصال السحابي غير جاهزة حالياً.';
+    };
+    $('lock-cloud-password').addEventListener('keydown', e => { if (e.key === 'Enter') $('lock-cloud-login').click(); });
     show();
     const cap = window.Capacitor;
     if (cap && cap.Plugins && cap.Plugins.App) cap.Plugins.App.addListener('appStateChange', s => { if (!s.isActive) show(); });
   });
-  return { show, change };
+  return { show, change, unlock: hide };
 })();
+window.AlBaraaLocalLock = { unlock: () => LOCK.unlock() };
 </script>
 <script>
 /* زر الرجوع في أندرويد: يغلق النافذة المفتوحة، ثم يعود للرئيسية، ثم يخرج من التطبيق */
