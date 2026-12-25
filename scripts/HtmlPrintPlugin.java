@@ -96,7 +96,7 @@ public class HtmlPrintPlugin extends Plugin {
         StringBuilder assets = new StringBuilder();
         int[] weights = new int[] {400, 600, 700, 800, 900};
         for (int weight : weights) {
-            String href = "vendor/cairo/" + weight + ".css";
+            String href = "vendor/cairo/arabic-" + weight + ".css";
             if (!html.contains(href)) assets.append("<link rel=\"stylesheet\" href=\"").append(href).append("\">");
         }
         assets.append("<style id=\"albaraa-native-pdf-arabic\">")
