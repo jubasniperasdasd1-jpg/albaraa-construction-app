@@ -2667,7 +2667,7 @@
       document.getElementById('sup-purchase-id').value = p.id;
       document.getElementById('sup-pay-info').innerHTML = `
         <div class="font-extrabold text-white">${escapeHTML(p.itemName)} ${p.supplier ? '— ' + escapeHTML(p.supplier) : ''}</div>
-        <div class="text-slate-400 mt-1">الإجمالي: <strong class="text-slate-200">${formatMoney(p.total)}</strong> · المدفوع: <strong class="text-emerald-400">${formatMoney(p.paid)}</strong> · المتبقي: <strong class="text-rose-400">${WS.f(rem,unitSaleCurrency(u))}</strong></div>
+        <div class="text-slate-400 mt-1">الإجمالي: <strong class="text-slate-200">${formatMoney(p.total)}</strong> · المدفوع: <strong class="text-emerald-400">${formatMoney(p.paid)}</strong> · المتبقي: <strong class="text-rose-400">${formatMoney(rem)}</strong></div>
       `;
       document.getElementById('sup-pay-amount').value = mnyFmt(rem);
       document.getElementById('sup-pay-date').value = todayISO();
@@ -2727,7 +2727,7 @@
           </div>
           <div class="grid grid-cols-3 gap-2 mb-3 text-center">
             <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">إجمالي الفواتير</div><div class="text-xs font-black text-amber-300">${formatMoney(total)}</div></div>
-            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المدفوع</div><div class="text-xs font-black text-emerald-300">${WS.f(paid,unitSaleCurrency(u))}</div></div>
+            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المدفوع</div><div class="text-xs font-black text-emerald-300">${formatMoney(paid)}</div></div>
             <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المتبقي</div><div class="text-xs font-black text-rose-300">${formatMoney(remaining)}</div></div>
           </div>
           ${rows.length ? `<div class="space-y-1.5">${rows.map((g,i)=>`
@@ -2781,17 +2781,74 @@
     }
 
     function printSupplierAccount(supplier) {
-      const group=getSupplierLedgerRows().find(g=>g.supplier===supplier); if(!group) return;
-      const rows=group.invoices.map(p=>{
-        const payments=Array.isArray(p.payments)?p.payments:[];
-        const paymentRows=payments.map(x=>`<div>${escapeHTML(x.date||'—')} — ${formatMoney(x.amount)} ${escapeHTML(x.note||'')}</div>`).join('');
-        const legacy=Math.max(0,(Number(p.paid)||0)-payments.reduce((n,x)=>n+(Number(x.amount)||0),0));
-        return `<tr><td>${escapeHTML(p.date||'')}</td><td>${escapeHTML(p.itemName||'')}</td><td>${formatMoney(p.total)}</td><td>${formatMoney(p.paid)}</td><td>${formatMoney(Math.max(0,(Number(p.total)||0)-(Number(p.paid)||0)))}</td></tr><tr><td colspan="5"><b>دفعات:</b> ${paymentRows||'لا توجد دفعات تفصيلية'} ${legacy>0?' · مدفوع سابقاً دون تفصيل: '+formatMoney(legacy):''}</td></tr>`;
+      const group = getSupplierLedgerRows().find(g => g.supplier === supplier);
+      if (!group) return;
+
+      const invoices = [...group.invoices].sort((a,b) => (a.date || '').localeCompare(b.date || ''));
+      const rows = invoices.map(p => {
+        const payments = Array.isArray(p.payments) ? p.payments : [];
+        const paymentTotal = payments.reduce((n,x) => n + Math.max(0, Number(x.amount) || 0), 0);
+        const paymentRows = payments.map(x =>
+          '<div>' + escapeHTML(x.date || 'تاريخ غير محدد') + ' — ' +
+          formatMoney(x.amount) + (x.note ? ' · ' + escapeHTML(x.note) : '') + '</div>'
+        ).join('');
+        const legacy = Math.max(0, (Number(p.paid) || 0) - paymentTotal);
+        return '<tr><td>' + escapeHTML(p.date || '') + '</td><td>' + escapeHTML(p.itemName || '') +
+          '</td><td>' + formatMoney(p.total) + '</td><td>' + formatMoney(p.paid) +
+          '</td><td>' + formatMoney(Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0))) +
+          '</td></tr><tr><td colspan="5"><b>دفعات الفاتورة:</b> ' +
+          (paymentRows || 'لا توجد دفعات تفصيلية') +
+          (legacy > 0 ? '<div>مدفوع سابقاً دون تفاصيل تاريخية: ' + formatMoney(legacy) + '</div>' : '') +
+          '</td></tr>';
       }).join('');
-      const win=window.open('','_blank','width=900,height=700');
-      if(!win){showToast('اسمح بفتح النافذة المنبثقة لطباعة الكشف.','warn');return;}
-      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حساب المورد</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px}th{background:#eee}.sum{display:flex;gap:25px;margin-top:18px;font-weight:bold}</style><h2>كشف حساب المورد: ${escapeHTML(supplier)}</h2><p>تاريخ الطباعة: ${todayISO()}</p><div class="sum"><span>إجمالي الفواتير: ${formatMoney(group.total)}</span><span>المدفوع: ${formatMoney(group.paid)}</span><span>المتبقي: ${formatMoney(group.remaining)}</span></div><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>${rows}</tbody></table><h2 style="margin-top:24px">الملخص اليومي</h2><table><thead><tr><th>التاريخ</th><th>عدد الحركات</th><th>المقبوضات</th><th>المصروفات</th><th>الصافي</th></tr></thead><tbody>${dailyBody||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><script>window.onload=()=>window.print();<\/script></html>`);
-      applyArabicPrintDefaults(win); win.document.close();
+
+      // Build this supplier's payment timeline only from its own invoice payment records.
+      // Legacy paid amounts without dated details stay clearly separated, never assigned a false date.
+      const dailyPayments = new Map();
+      let legacyPaid = 0;
+      invoices.forEach(invoice => {
+        const payments = Array.isArray(invoice.payments) ? invoice.payments : [];
+        const detailedTotal = payments.reduce((n,x) => n + Math.max(0, Number(x.amount) || 0), 0);
+        legacyPaid += Math.max(0, (Number(invoice.paid) || 0) - detailedTotal);
+        payments.forEach(payment => {
+          const amount = Math.max(0, Number(payment.amount) || 0);
+          if (!(amount > 0)) return;
+          const date = String(payment.date || 'بدون تاريخ');
+          const item = dailyPayments.get(date) || { count: 0, amount: 0 };
+          item.count += 1;
+          item.amount += amount;
+          dailyPayments.set(date, item);
+        });
+      });
+      const dailyRows = [...dailyPayments.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([date,item]) =>
+        '<tr><td>' + escapeHTML(date) + '</td><td>' + item.count +
+        '</td><td>' + formatMoney(item.amount) + '</td></tr>'
+      ).join('');
+      const legacyNote = legacyPaid > 0
+        ? '<p style="margin-top:10px;font-size:12px;color:#475569">مدفوع سابقاً دون تاريخ تفصيلي: <b>' + formatMoney(legacyPaid) + '</b>. لم يُوزّع على أيام غير موثقة.</p>'
+        : '';
+
+      const win = window.open('', '_blank', 'width=900,height=700');
+      if (!win) {
+        showToast('تعذر تجهيز نافذة الطباعة.', 'error');
+        return;
+      }
+      win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب المورد</title>' +
+        '<style>body{font-family:Cairo,Tahoma,Arial,sans-serif;padding:24px;color:#111;direction:rtl;text-align:right;line-height:1.7}' +
+        'h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed}' +
+        'th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px;overflow-wrap:anywhere;white-space:normal}' +
+        'th{background:#eee}.sum{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px;font-weight:bold}' +
+        '@media print{body{margin:12mm}}</style></head><body>' +
+        '<h2>كشف حساب المورد: ' + escapeHTML(supplier) + '</h2><p>تاريخ الطباعة: ' + todayISO() + '</p>' +
+        '<div class="sum"><span>إجمالي الفواتير: ' + formatMoney(group.total) + '</span>' +
+        '<span>المدفوع: ' + formatMoney(group.paid) + '</span><span>المتبقي: ' + formatMoney(group.remaining) + '</span></div>' +
+        '<table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<h2 style="margin-top:24px">ملخص دفعات المورد حسب التاريخ</h2>' +
+        '<table><thead><tr><th>التاريخ</th><th>عدد الدفعات</th><th>إجمالي الدفعات</th></tr></thead><tbody>' +
+        (dailyRows || '<tr><td colspan="3">لا توجد دفعات تفصيلية مؤرخة</td></tr>') + '</tbody></table>' +
+        legacyNote + '</body></html>');
+      applyArabicPrintDefaults(win);
+      win.document.close();
     }
 
     function renderPurchasesTable() {
@@ -3748,9 +3805,14 @@
         return;
       }
 
-      const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
-        window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
-        typeof window.AlBaraaPrint.printHtml === 'function');
+      const platform = window.Capacitor && typeof window.Capacitor.getPlatform === 'function'
+        ? window.Capacitor.getPlatform() : 'web';
+      const nativePrint = platform === 'android' && window.AlBaraaPrint &&
+        typeof window.AlBaraaPrint.printHtml === 'function';
+      if (platform === 'android' && !nativePrint) {
+        showToast('محرك PDF الأصلي غير متاح. لم يتم فتح المتصفح أو إنشاء صورة.','error');
+        return;
+      }
 
       if (nativePrint) {
         try {
@@ -3775,11 +3837,12 @@
             inheritedStyles + printStyles + '</head><body><main id="albaraa-statement-print">' +
             area.innerHTML + '</main></body></html>';
           const jobName = String(filename || 'كشف_حساب_مكتب_البراء').replace(/\\.pdf$/i, '');
-          await window.AlBaraaPrint.printHtml({
+          const printResult = await window.AlBaraaPrint.printHtml({
             html: printDocument,
             paperSize: 'A4',
             jobName
           });
+          if (!printResult || printResult.started !== true) throw new Error('لم يؤكد Android بدء مهمة الطباعة.');
           showToast('تم فتح الطباعة الأصلية. اختر «حفظ كملف PDF» لحفظ كشف الحساب.', 'success');
           return;
         } catch (err) {
@@ -3972,6 +4035,7 @@
       if (!u || !u.sale) return;
       const paid = getUnitPaid(u);
       const rem = getUnitRemaining(u);
+      const payments = Array.isArray(u.sale.payments) ? u.sale.payments : [];
       const area = document.getElementById('print-area');
 
       area.innerHTML = `
@@ -4021,8 +4085,8 @@
               </tr>
             </thead>
             <tbody>
-              ${u.sale.payments.length === 0 ? `<tr><td colspan="4" style="border:1px solid #cbd5e1; padding:10px; text-align:center;">لا توجد دفعات مسجلة</td></tr>` :
-                u.sale.payments.map((p, i) => `
+              ${payments.length === 0 ? `<tr><td colspan="4" style="border:1px solid #cbd5e1; padding:10px; text-align:center;">لا توجد دفعات مسجلة</td></tr>` :
+                payments.map((p, i) => `
                   <tr>
                     <td style="border:1px solid #cbd5e1; padding:8px;">${i + 1}</td>
                     <td style="border:1px solid #cbd5e1; padding:8px;">${escapeHTML(p.date)}</td>
@@ -4421,32 +4485,7 @@
         doc.documentElement.lang = 'ar';
         doc.documentElement.dir = 'rtl';
 
-        // Route every Android popup-based print action through the same native WebView print engine.
-        // This covers supplier, worker, cashbox, financial and site-diary statements consistently.
-        const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
-          window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
-          typeof window.AlBaraaPrint.printHtml === 'function');
-        if (nativePrint && !printWindow.__albaraaNativePrintBound) {
-          printWindow.__albaraaNativePrintBound = true;
-          printWindow.print = () => {
-            try {
-              const html = '<!doctype html>' + doc.documentElement.outerHTML;
-              const base = '<base href="file:///android_asset/public/">';
-              const complete = html.includes('<base ') ? html :
-                html.replace(/<head([^>]*)>/i, '<head$1>' + base);
-              const title = (doc.title || 'كشف حساب مكتب البراء').slice(0,100);
-              window.AlBaraaPrint.printHtml({html:complete,paperSize:'A4',jobName:title})
-                .then(() => showToast('تم فتح الطباعة الأصلية. يمكنك اختيار «حفظ كملف PDF».','success'))
-                .catch(err => {
-                  console.error('Native print failed:',err);
-                  showToast('تعذرت الطباعة: '+(err && err.message ? err.message : 'خطأ غير معروف'),'error');
-                });
-            } catch (err) {
-              console.error('Native print preparation failed:',err);
-              showToast('تعذرت تهيئة الطباعة الأصلية.','error');
-            }
-          };
-        }
+        // Android blank print windows are intercepted once by installAndroidPrintWindowBridge().
       } catch (err) { console.warn('Arabic print defaults:', err); }
     }
 
@@ -4455,26 +4494,35 @@
     // directly to the native Android PrintManager plugin.
     (function installAndroidPrintWindowBridge() {
       const originalOpen = window.open.bind(window);
-      const isAndroid = () => !!(window.Capacitor &&
-        typeof window.Capacitor.getPlatform === 'function' &&
-        window.Capacitor.getPlatform() === 'android');
+      const getPlatform = () => window.Capacitor &&
+        typeof window.Capacitor.getPlatform === 'function'
+        ? window.Capacitor.getPlatform() : 'web';
+      const isAndroid = () => getPlatform() === 'android';
+
       window.open = function(url, target, features) {
-        const blankTarget = (!url || url === 'about:blank') && (!target || target === '_blank');
-        if (!isAndroid() || !blankTarget) return originalOpen(url, target, features);
+        const blankUrl = url == null || String(url) === '' || String(url) === 'about:blank';
+        const blankTarget = target == null || target === '' || target === '_blank';
+        if (!isAndroid() || !blankUrl || !blankTarget) {
+          return originalOpen(url, target, features);
+        }
+
         const frame = document.createElement('iframe');
         frame.setAttribute('aria-hidden', 'true');
+        frame.tabIndex = -1;
         frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none;';
         document.body.appendChild(frame);
         const printWindow = frame.contentWindow;
         let submitted = false;
+        const dispose = () => { try { frame.remove(); } catch (_) {} };
+
         const nativePrint = () => {
           if (submitted) return;
-          submitted = true;
           if (!window.AlBaraaPrint || typeof window.AlBaraaPrint.printHtml !== 'function') {
-            showToast('محرك PDF الأصلي غير جاهز. لم يتم فتح المتصفح أو إنشاء صورة. أعد المحاولة بعد تحديث التطبيق.','error');
-            submitted = false;
+            dispose();
+            showToast('محرك PDF الأصلي غير جاهز. لم يتم فتح المتصفح أو إنشاء صورة.','error');
             return;
           }
+          submitted = true;
           try {
             const doc = printWindow.document;
             const html = '<!doctype html>' + doc.documentElement.outerHTML;
@@ -4482,19 +4530,28 @@
               html.replace(/<head([^>]*)>/i, '<head$1><base href="file:///android_asset/public/">');
             const title = (doc.title || 'تقرير مكتب البراء').slice(0,100);
             window.AlBaraaPrint.printHtml({html:complete,paperSize:'A4',jobName:title})
-              .then(() => showToast('تم فتح الطباعة الأصلية في Android. اختر «حفظ كملف PDF».','success'))
+              .then(result => {
+                if (!result || result.started !== true) throw new Error('لم يؤكد Android بدء مهمة الطباعة.');
+                showToast('تم فتح الطباعة الأصلية في Android. اختر «حفظ كملف PDF».','success');
+                dispose();
+              })
               .catch(err => {
-                submitted = false;
                 console.error('Android print bridge failed:',err);
                 showToast('تعذرت الطباعة الأصلية: '+(err && err.message ? err.message : 'خطأ غير معروف'),'error');
+                dispose();
               });
           } catch (err) {
-            submitted = false;
             console.error('Android print bridge preparation failed:',err);
             showToast('تعذرت تهيئة PDF الأصلي.','error');
+            dispose();
           }
         };
-        try { printWindow.print = nativePrint; } catch (_) {}
+        try { printWindow.print = nativePrint; }
+        catch (err) {
+          console.error('Could not bind Android print window:',err);
+          dispose();
+          showToast('تعذر تجهيز نافذة PDF داخل التطبيق.','error');
+        }
         return printWindow;
       };
     })();
@@ -5575,18 +5632,17 @@
       async function print() {
         const root = g('reports-root');
         if (!root) { showToast('تعذر العثور على محتوى التقرير.', 'error'); return; }
-        const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
-          window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
-          typeof window.AlBaraaPrint.printHtml === 'function');
+        const platform = window.Capacitor && typeof window.Capacitor.getPlatform === 'function'
+          ? window.Capacitor.getPlatform() : 'web';
+        const nativePrint = platform === 'android' && window.AlBaraaPrint &&
+          typeof window.AlBaraaPrint.printHtml === 'function';
+        if (platform === 'android' && !nativePrint) {
+          showToast('محرك PDF الأصلي غير متاح. لم يتم فتح المتصفح أو تحويل التقرير إلى صورة.','error');
+          return;
+        }
         const paper = g('reports-paper-size')?.value === 'A5' ? 'a5' : 'a4';
         const page = paper === 'a5' ? { w: 148, h: 210, px: 559 } : { w: 210, h: 297, px: 794 };
-        const margin = 7;
-        const footerH = 8;
-        const contentW = page.w - margin * 2;
-        const contentH = page.h - margin * 2 - footerH;
-        const captureScale = 2.2;
         const projectName = generalView ? 'كل المشاريع' : (projIndex.list.find(p => p.id === projIndex.active)?.name || 'المشروع الحالي');
-        const safeName = ('تقرير_مكتب_البراء_' + todayISO()).replace(/[\\\\/:*?"<>|]+/g, '_');
 
         // نطبع نسخة مستقلة من واجهة التقرير، ولا نغيّر عناصر الشاشة أو بياناتها.
         const source = root.cloneNode(true);
@@ -5686,7 +5742,6 @@
         host.appendChild(source);
         document.body.appendChild(host);
 
-        let canvas = null;
         try {
           if (nativePrint) {
             // Android's native WebView print engine keeps Arabic shaping and bidi text as selectable text.
@@ -5710,11 +5765,12 @@
             </style>`;
             const printDocument = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="file:///android_asset/public/">' +
               inheritedStyles + nativePrintStyles + '</head><body>' + host.outerHTML + '</body></html>';
-            await window.AlBaraaPrint.printHtml({
+            const printResult = await window.AlBaraaPrint.printHtml({
               html: printDocument,
               paperSize: paper.toUpperCase(),
               jobName: 'تقرير مكتب البراء'
             });
+            if (!printResult || printResult.started !== true) throw new Error('لم يؤكد Android بدء مهمة الطباعة.');
             showToast('تم فتح الطباعة الأصلية في Android. يمكنك اختيار «حفظ كملف PDF».', 'success');
             return;
           }
@@ -5750,7 +5806,6 @@
           console.error('REPORTS PDF export failed:',error);
           showToast('تعذر إنشاء التقرير: '+String(error && error.message || error),'error');
         } finally {
-          if (canvas) { canvas.width = 1; canvas.height = 1; }
           host.remove();
         }
       }
