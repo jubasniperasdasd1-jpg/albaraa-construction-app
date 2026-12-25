@@ -82,6 +82,31 @@ public class HtmlPrintPlugin extends Plugin {
         };
     }
 
+    // Ensure every native report has UTF-8 metadata and local Arabic font stylesheets.
+    private String prepareArabicPrintHtml(String source) {
+        String html = source;
+        if (!html.toLowerCase().contains("<meta charset=")) {
+            html = html.replaceFirst("(?i)<head([^>]*)>", "$0<meta charset=\"utf-8\">");
+        }
+        if (!html.toLowerCase().contains("<base ")) {
+            html = html.replaceFirst("(?i)<head([^>]*)>", "$0<base href=\"file:///android_asset/public/\">");
+        }
+        StringBuilder assets = new StringBuilder();
+        int[] weights = new int[] {400, 600, 700, 800, 900};
+        for (int weight : weights) {
+            String href = "vendor/cairo/" + weight + ".css";
+            if (!html.contains(href)) assets.append("<link rel=\"stylesheet\" href=\"").append(href).append("\">");
+        }
+        assets.append("<style id=\"albaraa-native-pdf-arabic\">")
+            .append("html,body{direction:rtl!important;text-align:right!important;}")
+            .append("body,body *{font-family:'Cairo',Tahoma,Arial,sans-serif!important;letter-spacing:normal!important;font-kerning:normal!important;font-variant-ligatures:contextual!important;}")
+            .append("h1,h2,h3,h4,p,div,section,article,li,th,td,label{unicode-bidi:plaintext;}")
+            .append("table{max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;}")
+            .append("th,td{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;}")
+            .append("[dir=\"ltr\"],bdi[dir=\"ltr\"]{direction:ltr!important;unicode-bidi:isolate!important;}")
+            .append("</style>");
+        return html.replaceFirst("(?i)<head([^>]*)>", "$0" + java.util.regex.Matcher.quoteReplacement(assets.toString()));
+    }
     @PluginMethod
     public void printHtml(PluginCall call) {
         final String html = call.getString("html");
@@ -92,6 +117,7 @@ public class HtmlPrintPlugin extends Plugin {
             return;
         }
 
+        final String preparedHtml = prepareArabicPrintHtml(html);
         getActivity().runOnUiThread(() -> {
             final WebView printView = new WebView(getContext());
             try {
@@ -108,6 +134,8 @@ public class HtmlPrintPlugin extends Plugin {
                     public void onPageFinished(WebView view, String url) {
                         if (submitted) return;
                         submitted = true;
+                        // Give locally bundled Cairo fonts time to load before PDF layout.
+                        view.postDelayed(() -> {
                         try {
                             PrintManager manager = (PrintManager)
                                 getContext().getSystemService(Context.PRINT_SERVICE);
@@ -134,6 +162,7 @@ public class HtmlPrintPlugin extends Plugin {
                             releasePrintView(printView);
                             call.reject("تعذر بدء طباعة التقرير: " + error.getMessage(), error);
                         }
+                        }, 650);
                     }
 
                     @Override
@@ -148,7 +177,7 @@ public class HtmlPrintPlugin extends Plugin {
                 // Capacitor copies www into android_asset/public; this base URL resolves local Cairo fonts.
                 printView.loadDataWithBaseURL(
                     "file:///android_asset/public/",
-                    html,
+                    preparedHtml,
                     "text/html",
                     "UTF-8",
                     null
