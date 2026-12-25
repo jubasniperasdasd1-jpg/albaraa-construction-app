@@ -4946,6 +4946,8 @@
             if (l.account === '1000') x.cash = round(x.cash + num(l.debit) - num(l.credit));
           });
         });
+        return { ...pj, name: pj.name || d.settings?.projectName || 'مشروع بدون اسم', data: d, currency, purchases, sales, purchaseByCur, contractByCur, collectedByCur, receivableByCur, entries, ledger };
+      }
       function pairs(map) {
         const keys = Object.keys(map);
         return keys.length ? keys.map(c => '<span class="inline-block rounded-lg bg-slate-800 px-2 py-1 text-xs font-bold">' + esc(money(map[c],c)) + '</span>').join(' ') : '<span class="text-slate-500">—</span>';
