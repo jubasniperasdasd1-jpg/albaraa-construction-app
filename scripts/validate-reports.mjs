@@ -10,14 +10,14 @@ const workflow = read('.github/workflows/build-apk.yml');
 const pkg = JSON.parse(read('package.json'));
 
 let inlineCount = 0;
-const scriptTag = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi;
+const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 for (const match of html.matchAll(scriptTag)) {
   const attrs = match[1] || '';
   const code = match[2] || '';
-  if (/\\bsrc\\s*=/.test(attrs) || !code.trim()) continue;
-  const type = (attrs.match(/\\btype\\s*=\\s*["']([^"']+)["']/i) || [])[1] || '';
+  if (/\bsrc\s*=/.test(attrs) || !code.trim()) continue;
+  const type = (attrs.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
   if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
-  await transform(code, { loader: 'js', target: 'es2020', sourcefile: `src/index.html:inline-${inlineCount + 1}.js` });
+  await transform(code, { loader: 'js', target: 'es2020', sourcefile: 'src/index.html:inline-' + (inlineCount + 1) + '.js' });
   inlineCount++;
 }
 assert.ok(inlineCount > 0, 'No inline application JavaScript blocks were validated.');
@@ -46,7 +46,7 @@ const supplierEnd = html.indexOf('function renderPurchasesTable()', supplierStar
 assert.ok(supplierStart >= 0 && supplierEnd > supplierStart, 'Supplier ledger section is missing.');
 const supplierCode = html.slice(supplierStart, supplierEnd);
 assert.ok(!supplierCode.includes('unitSaleCurrency(u)'), 'Supplier views must not reference the sales-only unit variable.');
-assert.ok(!supplierCode.includes('${dailyBody}'), 'Supplier printing must not reference an out-of-scope dailyBody variable.');
+assert.ok(!supplierCode.includes('$' + '{dailyBody}'), 'Supplier printing must not reference an out-of-scope dailyBody variable.');
 assert.ok(supplierCode.includes('const dailyPayments = new Map()'), 'Supplier statement must build its own dated payment summary.');
 
 const buyerStart = html.indexOf('function printBuyerStatement(unitId) {');
@@ -61,4 +61,4 @@ assert.ok(plugin.includes('loadDataWithBaseURL'), 'Native print view must resolv
 assert.ok(prepare.includes('print-runtime.js'), 'Native print bridge must be bundled into the web assets.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
 
-console.log(`Report validation passed: ${inlineCount} inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.`);
+console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
