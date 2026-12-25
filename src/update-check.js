@@ -133,8 +133,8 @@
       releaseAssetUrl = asset.browser_download_url;
       setStatus('يتوفر تحديث جديد: ' + String(release.name || release.tag_name || 'إصدار أحدث'));
       const releaseNotes = String(release.body || '')
-        .split(/\\r?\\n/)
-        .map(line => line.replace(/^\\s*[-*•]\\s*/, '').trim())
+        .split(/\r?\n/)
+        .map(line => line.replace(/^\s*[-*•]\s*/, '').trim())
         .filter(line => line && !/^#/.test(line) && !/^رقم البناء:/.test(line) && !/^تحديث تطبيق مكتب البراء/.test(line));
       showUpdate(
         String(release.name || release.tag_name || 'إصدار أحدث').replace(/[<>]/g, ''),
