@@ -5103,16 +5103,15 @@
             if (!data.advance && amount > due + 0.01) throw new Error('المبلغ أكبر من المستحق على هذا المحضر؛ اختر «دفعة على الحساب» إذا كانت سلفة.');
             const rate = party.cur === data.box ? 0 : r2(data.rate);
             if (party.cur !== data.box && !(rate > 0)) throw new Error('أدخل سعر الصرف بين الصندوق وعملة الاتفاق.');
-            const seq=state.wpay.filter(x=>x.source==='journal'&&x.date===data.date).length+1;
-            const voucherNo='PV-'+String(data.date||todayISO()).replace(/-/g,'')+'-'+String(seq).padStart(3,'0');
-            state.wpay.push({id:uid(),grp:uid(),voucherNo,proj:data.projectId,date:data.date,party:party.id,box:data.box,paid:amount,rate,eq:eq(party,data.box,amount,rate),note:data.description,time:data.time || nowHM(),adv:!!data.advance,source:'journal'});
+            const paymentId=uid(), groupId=uid();
+            const voucherNo=nextJournalVoucherNo('PV',data.date);
+            state.wpay.push({id:paymentId,grp:groupId,voucherNo,proj:data.projectId,date:data.date,party:party.id,box:data.box,paid:amount,rate,eq:eq(party,data.box,amount,rate),note:data.description,time:data.time || nowHM(),adv:!!data.advance,source:'journal'});
             done(data.advance ? 'تم تسجيل الدفعة على الحساب' : 'تم تسجيل الدفعة', (data.advance?'سلفة ':'دفعة ')+f(amount,data.box)+' — '+party.name+' — '+pn(data.projectId));
             return true;
           }
           if (data.target === 'office' || data.target === 'manager') {
-            const seq=state.wcash.filter(x=>x.source==='journal'&&x.kind===(data.target==='office'?'office':'dir')&&x.date===data.date).length+1;
-            const voucherNo='PV-'+String(data.date||todayISO()).replace(/-/g,'')+'-'+String(seq).padStart(3,'0');
-            state.wcash.push({id:uid(),voucherNo,date:data.date,kind:data.target==='office'?'office':'dir',box:data.box,amount,note:data.description,time:data.time || nowHM(),source:'journal'});
+            const cashId=uid(), voucherNo=nextJournalVoucherNo('PV',data.date);
+            state.wcash.push({id:cashId,voucherNo,date:data.date,kind:data.target==='office'?'office':'dir',box:data.box,amount,note:data.description,time:data.time || nowHM(),source:'journal',voucherType:'payment'});
             done(data.target==='office'?'تم تسجيل مصروف المكتب':'تم تسجيل سحب المدير', (data.target==='office'?'مصروف مكتب ':'سحب مدير ')+f(amount,data.box));
             return true;
           }
