@@ -2669,7 +2669,7 @@
       document.getElementById('sup-purchase-id').value = p.id;
       document.getElementById('sup-pay-info').innerHTML = `
         <div class="font-extrabold text-white">${escapeHTML(p.itemName)} ${p.supplier ? '— ' + escapeHTML(p.supplier) : ''}</div>
-        <div class="text-slate-400 mt-1">الإجمالي: <strong class="text-slate-200">${formatMoney(p.total)}</strong> · المدفوع: <strong class="text-emerald-400">${formatMoney(p.paid)}</strong> · المتبقي: <strong class="text-rose-400">${formatMoney(rem)}</strong></div>
+        <div class="text-slate-400 mt-1">الإجمالي: <strong class="text-slate-200">${formatMoney(p.total)}</strong> · المدفوع: <strong class="text-emerald-400">${formatMoney(p.paid)}</strong> · المتبقي: <strong class="text-rose-400">${WS.f(rem,unitSaleCurrency(u))}</strong></div>
       `;
       document.getElementById('sup-pay-amount').value = mnyFmt(rem);
       document.getElementById('sup-pay-date').value = todayISO();
@@ -2729,7 +2729,7 @@
           </div>
           <div class="grid grid-cols-3 gap-2 mb-3 text-center">
             <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">إجمالي الفواتير</div><div class="text-xs font-black text-amber-300">${formatMoney(total)}</div></div>
-            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المدفوع</div><div class="text-xs font-black text-emerald-300">${formatMoney(paid)}</div></div>
+            <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المدفوع</div><div class="text-xs font-black text-emerald-300">${WS.f(paid,unitSaleCurrency(u))}</div></div>
             <div class="rounded-lg bg-slate-900 p-2"><div class="text-[10px] text-slate-500">المتبقي</div><div class="text-xs font-black text-rose-300">${formatMoney(remaining)}</div></div>
           </div>
           ${rows.length ? `<div class="space-y-1.5">${rows.map((g,i)=>`
@@ -3434,8 +3434,9 @@
       document.getElementById('pay-note').value = '';
       document.getElementById('pay-modal-summary').innerHTML = `
         <div class="font-extrabold text-white">${escapeHTML(u.name)} — المشتري: ${escapeHTML(u.sale.buyer)}</div>
-        <div class="text-slate-400">السعر: <strong class="text-sky-300">${formatMoney(u.sale.price)}</strong> · المقبوض: <strong class="text-emerald-400">${formatMoney(paid)}</strong> · المتبقي: <strong class="text-amber-300">${formatMoney(rem)}</strong></div>
+        <div class="text-slate-400">السعر: <strong class="text-sky-300">${WS.f(u.sale.price,unitSaleCurrency(u))}</strong> · المقبوض: <strong class="text-emerald-400">${formatMoney(paid)}</strong> · المتبقي: <strong class="text-amber-300">${formatMoney(rem)}</strong></div>
       `;
+      document.getElementById('pay-modal-summary').innerHTML += `<div class="text-emerald-300 font-bold">عملة العقد والقبض: ${unitSaleCurrency(u)==='USD'?'الدولار':'الليرة السورية'} فقط</div>`;
       openModal('modal-add-payment');
     }
 
