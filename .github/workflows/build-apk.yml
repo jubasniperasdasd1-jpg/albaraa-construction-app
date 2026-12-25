@@ -1,4 +1,5 @@
 name: Build Albaraa Android APK
+# Rebuild native Android print bridge changes and verify the signed release pipeline.
 
 on:
   workflow_dispatch:
