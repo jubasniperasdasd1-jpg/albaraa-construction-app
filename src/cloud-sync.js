@@ -207,6 +207,50 @@
     } catch (e) { setStatus(friendly(e), 'error'); }
     finally { busy = false; }
   }
+  function lockCloudStatus(message, kind) {
+    const box = $('lock-cloud-status');
+    if (!box) return;
+    box.textContent = message;
+    box.className = 'min-h-5 text-xs leading-5 ' + (kind === 'error' ? 'text-rose-300' : kind === 'ok' ? 'text-emerald-300' : 'text-slate-300');
+  }
+  async function signInFromLock(emailValue, passwordValue) {
+    try {
+      if (busy) return;
+      const email = String(emailValue || '').trim();
+      const password = String(passwordValue || '');
+      if (!email || !password) throw new Error('أدخل البريد الإلكتروني وكلمة المرور.');
+      busy = true;
+      lockCloudStatus('جارٍ التحقق من حساب المالك…', 'muted');
+      const c = makeClient();
+      const result = await c.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      user = result.data.user;
+      await bootstrap();
+      const pass = $('lock-cloud-password');
+      if (pass) pass.value = '';
+      lockCloudStatus('تم التحقق من حساب المالك والاتصال بالسحابة بنجاح.', 'ok');
+      if (window.AlBaraaLocalLock) window.AlBaraaLocalLock.unlock();
+    } catch (e) {
+      lockCloudStatus(friendly(e), 'error');
+    } finally { busy = false; }
+  }
+  async function requestPasswordResetFromLock(emailValue) {
+    try {
+      if (busy) return;
+      const email = String(emailValue || '').trim().toLowerCase();
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        throw new Error('أدخل البريد الإلكتروني المسجل أولاً.');
+      }
+      const c = makeClient();
+      busy = true;
+      lockCloudStatus('جارٍ طلب رسالة استعادة كلمة المرور…', 'muted');
+      const result = await c.auth.resetPasswordForEmail(email);
+      if (result.error) throw result.error;
+      lockCloudStatus('إذا كان البريد مسجلاً، ستصلك رسالة لاستعادة كلمة المرور. افتح الرسالة واتبع الرابط.', 'ok');
+    } catch (e) {
+      lockCloudStatus(friendly(e), 'error');
+    } finally { busy = false; }
+  }
   async function requestPasswordReset() {
     try {
       if (busy) return;
@@ -351,7 +395,7 @@
       } else setStatus('إعداد الاتصال محفوظ. سجّل الدخول بحساب المالك للمتابعة.', 'warn');
     } catch (e) { setStatus(friendly(e), 'error'); }
   }
-  window.AlBaraaCloud = { render, saveConfig, signIn, requestPasswordReset, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
+  window.AlBaraaCloud = { render, saveConfig, signIn, signInFromLock, requestPasswordReset, requestPasswordResetFromLock, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
   window.addEventListener('online', () => {
     if (user && organizationId) {
       if (armed) scheduleSync();
