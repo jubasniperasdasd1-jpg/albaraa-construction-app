@@ -238,7 +238,7 @@
     try {
       if (busy) return;
       const email = String(emailValue || '').trim().toLowerCase();
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('أدخل البريد الإلكتروني المسجل أولاً.');
       }
       const c = makeClient();
@@ -255,7 +255,7 @@
     try {
       if (busy) return;
       const email = ($('cloud-email')?.value || '').trim().toLowerCase();
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('أدخل البريد الإلكتروني المسجل أولاً.');
       }
       const c = makeClient();
