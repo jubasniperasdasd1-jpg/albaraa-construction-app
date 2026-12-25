@@ -98,15 +98,15 @@ log.push('Tailwind: محلي');
 const src = 'node_modules/@fontsource/cairo', dst = path.join(vend, 'cairo');
 fs.cpSync(path.join(src, 'files'), path.join(dst, 'files'), { recursive: true });
 const weights = [400, 600, 700, 800, 900];
-weights.forEach(w => copyIf(path.join(src, `${w}.css`), path.join(dst, `${w}.css`)));
+weights.forEach(w => copyIf(path.join(src, `arabic-${w}.css`), path.join(dst, `arabic-${w}.css`)));
 for (const weight of weights) {
-  const cssPath = path.join(src, String(weight) + '.css');
+  const cssPath = path.join(src, 'arabic-' + weight + '.css');
   const css = fs.readFileSync(cssPath, 'utf8');
-  if (!/@font-face/.test(css) || !/U\+0600|U\+08A0|U\+FB50/i.test(css)) {
-    throw new Error('ملف Cairo لا يحتوي تعريفات الخط العربي للوزن ' + weight + '.');
+  if (!/@font-face/.test(css)) {
+    throw new Error('ملف Cairo العربي لا يحتوي تعريف الخط للوزن ' + weight + '.');
   }
   const fontUrls = [...css.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(match => match[2]);
-  const arabicFontUrls = fontUrls.filter(url => /cairo.*arabic|arabic.*cairo/i.test(url));
+  const arabicFontUrls = fontUrls.filter(url => /cairo-arabic/i.test(url));
   if (!arabicFontUrls.length || arabicFontUrls.some(url => !fs.existsSync(path.resolve(path.dirname(cssPath), url)))) {
     throw new Error('ملفات Cairo العربية غير مكتملة للوزن ' + weight + '.');
   }
@@ -114,11 +114,11 @@ for (const weight of weights) {
 if (!/href="https:\/\/fonts\.googleapis\.com[^>]*"/.test(html)) throw new Error('رابط Google Fonts غير موجود في الواجهة.');
 html = html
   .replace(/<link rel="preconnect"[^>]*>\s*/g, '')
-  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, weights.map(w => `<link rel="stylesheet" href="vendor/cairo/${w}.css">`).join('\n  '));
+  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, weights.map(w => `<link rel="stylesheet" href="vendor/cairo/arabic-${w}.css">`).join('\n  '));
 log.push('الخط: محلي');
 
 // تحقق نهائي: لا نكتب نسخة www إن بقيت تبعيات أساسية على CDN.
-const requiredLocal = ['vendor/tailwind.js', 'vendor/supabase.js', 'cloud-sync.js', 'update-check.js', 'update-runtime.js', 'print-runtime.js', 'vendor/cairo/400.css'];
+const requiredLocal = ['vendor/tailwind.js', 'vendor/supabase.js', 'cloud-sync.js', 'update-check.js', 'update-runtime.js', 'print-runtime.js', 'vendor/cairo/arabic-400.css'];
 for (const asset of requiredLocal) {
   if (!fs.existsSync(path.join(out, asset))) throw new Error(`ملف محلي أساسي مفقود: ${asset}`);
 }
