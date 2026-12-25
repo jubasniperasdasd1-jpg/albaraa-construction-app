@@ -26,7 +26,18 @@ import { registerPlugin } from '@capacitor/core';
 const ApkInstaller = registerPlugin('ApkInstaller');
 window.AlBaraaUpdater = {
   downloadAndInstall: async (url, onProgress) => {
-    const path = 'albaraa-updates/app-release.apk';
+    const directory = 'albaraa-updates';
+    const path = directory + '/app-release.apk';
+    // Create the cache subdirectory explicitly before deleting or downloading the APK.
+    try {
+      await Filesystem.mkdir({ path: directory, directory: Directory.Cache, recursive: true });
+    } catch (mkdirError) {
+      // mkdir may report that the directory already exists; accept that only after stat confirms it.
+      const existing = await Filesystem.stat({ path: directory, directory: Directory.Cache }).catch(() => null);
+      if (!existing || existing.type !== 'directory') {
+        throw new Error('تعذر إنشاء مجلد تحديثات التطبيق: ' + String(mkdirError && mkdirError.message || mkdirError));
+      }
+    }
     try { await Filesystem.deleteFile({ path, directory: Directory.Cache }); } catch (_) {}
     const listener = await Filesystem.addListener('progress', event => {
       if (event && event.contentLength > 0 && typeof onProgress === 'function') {
@@ -38,6 +49,10 @@ window.AlBaraaUpdater = {
         url, path, directory: Directory.Cache, progress: true, recursive: true
       });
       if (!downloaded || !downloaded.path) throw new Error('لم يتم حفظ ملف التحديث على الجهاز.');
+      const savedFile = await Filesystem.stat({ path, directory: Directory.Cache });
+      if (savedFile.type !== 'file' || savedFile.size < 1024) {
+        throw new Error('اكتمل التنزيل لكن ملف APK غير موجود أو حجمه غير صحيح.');
+      }
       if (typeof onProgress === 'function') onProgress(100);
       const permission = await ApkInstaller.canInstallUnknownApps();
       if (!permission || !permission.granted) {
