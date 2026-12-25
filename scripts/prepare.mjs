@@ -76,7 +76,17 @@ log.push('One-tap APK updater runtime: bundled locally');
 fs.writeFileSync(path.join(out, 'biometric-entry.js'), "import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';\nwindow.AlBaraaBiometric = { checkBiometry: () => BiometricAuth.checkBiometry(), authenticate: (options) => BiometricAuth.authenticate(options) };\n");
 execFileSync(path.join('node_modules', '.bin', 'esbuild'), [path.join(out, 'biometric-entry.js'), '--bundle', '--format=iife', '--platform=browser', '--target=es2020', '--outfile=' + path.join(out, 'biometric-auth.js')], { stdio: 'inherit' });
 fs.rmSync(path.join(out, 'biometric-entry.js'), { force: true });
+
 log.push('Biometric authentication: bundled locally');
+
+// Native Android HTML printing bridge (Android PrintManager + WebView).
+fs.writeFileSync(path.join(out, 'print-entry.js'), `import { registerPlugin } from '@capacitor/core';
+const HtmlPrint = registerPlugin('HtmlPrint');
+window.AlBaraaPrint = { printHtml: (options) => HtmlPrint.printHtml(options) };
+`);
+execFileSync(path.join('node_modules', '.bin', 'esbuild'), [path.join(out, 'print-entry.js'), '--bundle', '--format=iife', '--platform=browser', '--target=es2020', '--outfile=' + path.join(out, 'print-runtime.js')], { stdio: 'inherit' });
+fs.rmSync(path.join(out, 'print-entry.js'), { force: true });
+log.push('Native Android HTML print bridge: bundled locally');
 
 // 1) Tailwind: لا نسمح بإصدار APK يعتمد على CDN عند انقطاع الإنترنت.
 await fetchTo('https://cdn.tailwindcss.com/3.4.17', 'tailwind.js');
@@ -108,7 +118,7 @@ html = html
 log.push('الخط: محلي');
 
 // تحقق نهائي: لا نكتب نسخة www إن بقيت تبعيات أساسية على CDN.
-const requiredLocal = ['vendor/tailwind.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'vendor/supabase.js', 'cloud-sync.js', 'update-check.js', 'update-runtime.js', 'vendor/cairo/400.css'];
+const requiredLocal = ['vendor/tailwind.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js', 'vendor/supabase.js', 'cloud-sync.js', 'update-check.js', 'update-runtime.js', 'print-runtime.js', 'vendor/cairo/400.css'];
 for (const asset of requiredLocal) {
   if (!fs.existsSync(path.join(out, asset))) throw new Error(`ملف محلي أساسي مفقود: ${asset}`);
 }
