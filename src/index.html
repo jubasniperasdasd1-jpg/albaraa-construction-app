@@ -1513,10 +1513,12 @@
     let state = createEmptyState();
     let activeMainTab = 'home';
     const mainTabHistory=[];
+    let supplierLedgerDetailOpen=false;
     function goBackOneStep(){
       // أولوية الرجوع: نافذة فرعية داخل الإعدادات، ثم القسم السابق، ثم الرئيسية.
       const detail=document.querySelector('#tab-settings details[open]');
       if(detail){detail.open=false;return true;}
+      if(activeMainTab==='purchases' && supplierLedgerDetailOpen){supplierLedgerDetailOpen=false;renderSupplierLedger();return true;}
       while(mainTabHistory.length){
         const previous=mainTabHistory.pop();
         if(previous && previous!==activeMainTab) return switchMainTab(previous,{fromHistory:true});
@@ -2386,6 +2388,7 @@
     }
 
     function renderSupplierLedger() {
+      supplierLedgerDetailOpen=false;
       const el = document.getElementById('supplier-ledger-root'); if (!el) return;
       const rows = getSupplierLedgerRows();
       const total = rows.reduce((n,x)=>n+x.total,0), paid = rows.reduce((n,x)=>n+x.paid,0), remaining = rows.reduce((n,x)=>n+x.remaining,0);
@@ -2418,6 +2421,7 @@
 
     function openSupplierAccount(supplier) {
       const group = getSupplierLedgerRows().find(g=>g.supplier===supplier); if (!group) return;
+      supplierLedgerDetailOpen=true;
       const invoices = [...group.invoices].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
       const body = invoices.map(p=>{
         const total = Number(p.total)||0, paid = Number(p.paid)||0, rem = Math.max(0,total-paid);
@@ -2442,7 +2446,7 @@
         <div class="rounded-xl border border-amber-500/30 bg-slate-950/70 p-3">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
             <div><h3 class="font-black text-amber-300">كشف حساب: ${escapeHTML(supplier)}</h3><p class="text-[10px] text-slate-400">عدد الفواتير: ${invoices.length}</p></div>
-            <div class="flex gap-2"><button onclick="renderSupplierLedger()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">رجوع</button><button onclick="printSupplierAccountEncoded('${encodeURIComponent(supplier)}')" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
+            <div class="flex gap-2"><button onclick="printSupplierAccountEncoded('${encodeURIComponent(supplier)}')" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🖨️ طباعة الكشف</button></div>
           </div>
           <div class="flex flex-wrap gap-3 text-xs mb-3"><span>الفواتير: <b class="text-amber-300">${formatMoney(group.total)}</b></span><span>المدفوع: <b class="text-emerald-300">${formatMoney(group.paid)}</b></span><span>المتبقي: <b class="text-rose-300">${formatMoney(group.remaining)}</b></span></div>
           <div class="overflow-x-auto"><table class="w-full text-right text-[11px] min-w-[560px]"><thead><tr class="text-slate-400 bg-slate-900"><th class="p-2">التاريخ</th><th class="p-2">الفاتورة</th><th class="p-2">الإجمالي</th><th class="p-2">المدفوع</th><th class="p-2">المتبقي</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -4969,7 +4973,7 @@
         ].map(x => '<div class="glass-panel rounded-xl p-3"><div class="text-xs text-slate-400">' + x[0] + '</div><div class="text-xl font-black mt-1">' + x[1] + '</div></div>').join('');
         const blocks = data.map(p => {
           const ledgerRows = Object.entries(p.ledger).map(([c,x]) => '<tr class="border-t border-slate-700"><td class="p-2 font-bold">' + esc(c) + '</td><td class="p-2">' + x.count + '</td><td class="p-2">' + esc(money(x.cost,c)) + '</td><td class="p-2">' + esc(money(x.supplier,c)) + '</td><td class="p-2">' + esc(money(x.contractor,c)) + '</td><td class="p-2">' + esc(money(x.office,c)) + '</td><td class="p-2">' + esc(money(x.cash,c)) + '</td></tr>').join('');
-          return '<details class="glass-panel rounded-xl p-4" open><summary class="cursor-pointer font-extrabold">🏗️ ' + esc(p.name) + '<span class="text-xs text-slate-400 font-normal"> · ' + p.purchases.length + ' فاتورة · ' + p.sales.length + ' عقد بيع</span></summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"><div><div class="text-xs text-slate-400 mb-2">المشتريات المسجلة (فواتير النظام الحالي)</div>' + pairs(p.purchaseByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">قيمة عقود البيع</div>' + pairs(p.contractByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المقبوض من المشترين</div>' + pairs(p.collectedByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المتبقي على المشترين</div>' + pairs(p.receivableByCur) + '</div></div><div class="mt-4"><h3 class="font-bold text-sm mb-2">ملخص القيود المحاسبية المزدوجة</h3><div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr class="text-slate-400"><th class="p-2">العملة</th><th class="p-2">القيود</th><th class="p-2">تكاليف المشاريع</th><th class="p-2">ذمم الموردين</th><th class="p-2">ذمم المقاولين</th><th class="p-2">مصروف المكتب</th><th class="p-2">صافي حركة حساب الصندوق بالقيود</th></tr></thead><tbody>' + (ledgerRows || '<tr><td colspan="7" class="p-3 text-slate-500">لا توجد قيود محاسبية في الفترة المحددة.</td></tr>') + '</tbody></table></div></div><p class="text-[11px] text-amber-300/90 mt-3">تنبيه: فواتير المشتريات القديمة وعقود البيع والقيود المحاسبية معروضة كمصادر منفصلة؛ لا تُجمع معاً في رقم مالي واحد لتجنب التكرار أو خلط العملات.</p></details>';
+          return '<details class="glass-panel rounded-xl p-4"><summary class="cursor-pointer font-extrabold">🏗️ ' + esc(p.name) + '<span class="text-xs text-slate-400 font-normal"> · ' + p.purchases.length + ' فاتورة · ' + p.sales.length + ' عقد بيع</span></summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"><div><div class="text-xs text-slate-400 mb-2">المشتريات المسجلة (فواتير النظام الحالي)</div>' + pairs(p.purchaseByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">قيمة عقود البيع</div>' + pairs(p.contractByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المقبوض من المشترين</div>' + pairs(p.collectedByCur) + '</div><div><div class="text-xs text-slate-400 mb-2">المتبقي على المشترين</div>' + pairs(p.receivableByCur) + '</div></div><div class="mt-4"><h3 class="font-bold text-sm mb-2">ملخص القيود المحاسبية المزدوجة</h3><div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr class="text-slate-400"><th class="p-2">العملة</th><th class="p-2">القيود</th><th class="p-2">تكاليف المشاريع</th><th class="p-2">ذمم الموردين</th><th class="p-2">ذمم المقاولين</th><th class="p-2">مصروف المكتب</th><th class="p-2">صافي حركة حساب الصندوق بالقيود</th></tr></thead><tbody>' + (ledgerRows || '<tr><td colspan="7" class="p-3 text-slate-500">لا توجد قيود محاسبية في الفترة المحددة.</td></tr>') + '</tbody></table></div></div><p class="text-[11px] text-amber-300/90 mt-3">تنبيه: فواتير المشتريات القديمة وعقود البيع والقيود المحاسبية معروضة كمصادر منفصلة؛ لا تُجمع معاً في رقم مالي واحد لتجنب التكرار أو خلط العملات.</p></details>';
         }).join('');
         root.innerHTML = '<div class="space-y-4" dir="rtl"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold">📊 التقارير والتحليلات</h2><p class="text-xs text-slate-400 mt-1">' + (generalView ? 'نطاق التقرير: جميع المشاريع' : 'نطاق التقرير: المشروع المحدد') + '</p></div><button onclick="REPORTS.print()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm">🖨️ طباعة التقرير</button></div><div class="glass-panel rounded-xl p-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs text-slate-400">من تاريخ<input id="reports-from" type="date" value="' + esc(from) + '" onchange="REPORTS.filter()" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label><label class="text-xs text-slate-400">إلى تاريخ<input id="reports-to" type="date" value="' + esc(to) + '" onchange="REPORTS.filter()" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label></div><button onclick="REPORTS.reset()" class="mt-3 text-xs text-sky-300 underline">عرض كل الفترات</button></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' + cards + '</div><div class="glass-panel rounded-xl p-4 space-y-3"><h3 class="font-extrabold">ملخص مالي حسب العملة — دون دمج العملات</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><div class="text-xs text-slate-400 mb-2">إجمالي فواتير المشتريات</div>' + pairs(totals.purchase) + '</div><div><div class="text-xs text-slate-400 mb-2">قيمة عقود البيع</div>' + pairs(totals.contract) + '</div><div><div class="text-xs text-slate-400 mb-2">المقبوض من المشترين</div>' + pairs(totals.collected) + '</div><div><div class="text-xs text-slate-400 mb-2">المتبقي على المشترين</div>' + pairs(totals.receivable) + '</div></div></div>' + (blocks || '<div class="glass-panel p-4 text-slate-400">لا توجد مشاريع لعرض تقاريرها.</div>') + '<p class="text-[11px] text-slate-500">هذه النسخة تعرض البيانات المتاحة فعلياً في سجلات التطبيق. أي حركة غير مرحّلة إلى القيود أو غير مرتبطة بتاريخ ومشروع لا تُحتسب ضمن ملخص القيود. لا يُستنتج رصيد نقدي نهائي من هذه الجداول.</p></div>';
       }
