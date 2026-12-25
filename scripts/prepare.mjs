@@ -1,6 +1,7 @@
 // يجهّز مجلد www: ينسخ src/index.html ويستبدل روابط الإنترنت (Tailwind والخط ومكتبات PDF) بنسخ محلية.
 // يفشل التجهيز إذا تعذّر توفير أي أصل محلي مطلوب، لمنع إصدار APK يعتمد على الإنترنت.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 const out = 'www', vend = path.join(out, 'vendor');
@@ -17,6 +18,12 @@ const copyIf = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true 
 copyIf('node_modules/@supabase/supabase-js/dist/umd/supabase.js', path.join(vend, 'supabase.js'));
 copyIf('src/cloud-sync.js', path.join(out, 'cloud-sync.js'));
 copyIf('src/update-check.js', path.join(out, 'update-check.js'));
+
+// 4) Biometric authentication: bundle the Capacitor 6-compatible native plugin for the offline WebView.
+fs.writeFileSync(path.join(out, 'biometric-entry.js'), "import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';\\nwindow.AlBaraaBiometric = { checkBiometry: () => BiometricAuth.checkBiometry(), authenticate: (options) => BiometricAuth.authenticate(options) };\\n");
+execFileSync(process.execPath, ['node_modules/esbuild/bin/esbuild', path.join(out, 'biometric-entry.js'), '--bundle', '--format=iife', '--platform=browser', '--target=es2020', '--outfile=' + path.join(out, 'biometric-auth.js')], { stdio: 'inherit' });
+fs.rmSync(path.join(out, 'biometric-entry.js'), { force: true });
+log.push('Biometric authentication: bundled locally');
 
 // 1) Tailwind: لا نسمح بإصدار APK يعتمد على CDN عند انقطاع الإنترنت.
 await fetchTo('https://cdn.tailwindcss.com/3.4.17', 'tailwind.js');
