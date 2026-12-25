@@ -18,11 +18,13 @@
     "html2canvas": "1.4.1",
     "jspdf": "2.5.1",
     "@supabase/supabase-js": "2.57.4",
-    "@capacitor/browser": "^6.0.0"
+    "@capacitor/browser": "^6.0.0",
+    "@aparajita/capacitor-biometric-auth": "8.0.2"
   },
   "author": "عبدالله العبدالله <jubasniperasdasd@gmail.com>",
   "license": "UNLICENSED",
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/assets": "^3.0.5",
+    "esbuild": "0.25.0"
   }
 }
