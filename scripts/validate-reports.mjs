@@ -91,8 +91,8 @@ assert.ok(html.includes('محرك PDF الأصلي غير جاهز'), 'Android p
 assert.ok(plugin.includes('PrintManager') && plugin.includes('createPrintDocumentAdapter'), 'Native Android PrintManager adapter is missing.');
 assert.ok(plugin.includes('loadDataWithBaseURL'), 'Native print view must resolve local bundled assets.');
 assert.ok(prepare.includes('print-runtime.js'), 'Native print bridge must be bundled into the web assets.');
-assert.equal((html.match(/function renderAll\\(\\)/g) || []).length, 1, 'The main app script must not be duplicated.');
-assert.equal((html.match(/const REPORTS = \\(\\(\\) => \\{/g) || []).length, 1, 'The reports module must not be duplicated.');
+assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main app script must not be duplicated.');
+assert.equal((html.match(/const REPORTS = \(\(\) => \{/g) || []).length, 1, 'The reports module must not be duplicated.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
 
 console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
