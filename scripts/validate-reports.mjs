@@ -55,6 +55,31 @@ const buyerEnd = html.indexOf('function printProjectSummary()', buyerStart);
 const buyerCode = html.slice(buyerStart, buyerEnd);
 assert.ok(buyerCode.includes('Array.isArray(u.sale.payments)'), 'Buyer statement must tolerate legacy sales without payments[].');
 
+const financialStart = html.indexOf('function computeFinancials(st = state) {');
+const financialEnd = html.indexOf('function renderKPIsAndHeader()', financialStart);
+assert.ok(financialStart >= 0 && financialEnd > financialStart, 'Financial summary function boundaries are missing.');
+const financialCode = html.slice(financialStart, financialEnd);
+assert.ok(financialCode.includes('salesByCurrency'), 'Buyer contracts must be summarized separately by currency.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'contracts')"), 'Dashboard contracts must display currency-separated totals.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'collected')"), 'Dashboard collections must display currency-separated totals.');
+assert.ok(html.includes("formatSalesCurrencyBreakdown(f, 'receivables')"), 'Dashboard buyer receivables must display currency-separated totals.');
+
+const projectSummaryStart = html.indexOf('function printProjectSummary() {');
+const projectSummaryEnd = html.indexOf('/* =========================================================================\\n       11.', projectSummaryStart);
+assert.ok(projectSummaryStart >= 0 && projectSummaryEnd > projectSummaryStart, 'Project summary PDF boundaries are missing.');
+const projectSummaryCode = html.slice(projectSummaryStart, projectSummaryEnd);
+assert.ok(projectSummaryCode.includes('const saleTotals = {'), 'Project summary must separate sales totals by contract currency.');
+assert.ok(projectSummaryCode.includes("saleTotalText('contracts')"), 'Project PDF contract total must preserve contract currencies.');
+assert.ok(projectSummaryCode.includes('const recentPurchases = [...state.purchases].sort'), 'Project PDF must sort purchases by date.');
+assert.ok(projectSummaryCode.includes('recentPurchases.map(p =>'), 'Project PDF must render the sorted latest purchases.');
+
+const hmStart = html.indexOf('const HM = (() => {');
+const hmEnd = html.indexOf('function renderAll()', hmStart);
+assert.ok(hmStart >= 0 && hmEnd > hmStart, 'Home dashboard module boundaries are missing.');
+const homeCode = html.slice(hmStart, hmEnd);
+assert.ok(homeCode.includes('const salesByCurrency = {};'), 'General dashboard must group sales by contract currency.');
+assert.ok(homeCode.includes('D.salesLines(t => t.col)'), 'General dashboard sales totals must use currency-aware groups.');
+
 assert.ok(html.includes('installAndroidPrintWindowBridge'), 'Android popup print bridge is missing.');
 assert.ok(html.includes('محرك PDF الأصلي غير جاهز'), 'Android popup printing must fail closed.');
 assert.ok(plugin.includes('PrintManager') && plugin.includes('createPrintDocumentAdapter'), 'Native Android PrintManager adapter is missing.');
