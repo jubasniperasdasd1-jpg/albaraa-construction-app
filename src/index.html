@@ -563,6 +563,82 @@
     }
     .app-theme-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
     .app-theme-toggle button{border-radius:11px;padding:9px 14px;font-weight:800;background:#e8f0ff;color:#24558b}
+    /* Settings V5 — calm control-center cards with clear grouping */
+    #tab-settings > .glass-panel:first-child {
+      padding:20px!important;border-radius:20px!important;
+      background:linear-gradient(120deg,#fff 0%,#f7f9fc 100%)!important;
+      border:1px solid #e7ebf1!important;
+    }
+    #tab-settings > .glass-panel:first-child h2 {font-size:1.35rem!important;letter-spacing:-.02em}
+    #tab-settings > .glass-panel:first-child p {font-size:.92rem!important;line-height:1.7}
+    #tab-settings .settings-theme-card {
+      align-items:center;padding:16px 18px;border-radius:17px;
+      background:linear-gradient(120deg,#f1f6ff,#fff)!important;border-color:#dfe8f5!important;
+    }
+    #tab-settings .settings-theme-copy {display:flex;flex-direction:column;gap:3px}
+    #tab-settings .settings-eyebrow {font-size:.68rem;font-weight:900;color:#6b83a2;letter-spacing:.08em}
+    #tab-settings .settings-grid {
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start;
+    }
+    #tab-settings .settings-card {
+      min-width:0;margin:0!important;padding:0 16px!important;
+      border:1px solid #e6eaf0!important;border-radius:17px!important;
+      background:#fff!important;box-shadow:0 3px 12px rgba(20,35,55,.035)!important;
+      transition:border-color .18s ease,box-shadow .18s ease;
+    }
+    #tab-settings .settings-card:hover {border-color:#cbd8e8!important;box-shadow:0 7px 20px rgba(20,35,55,.07)!important}
+    #tab-settings .settings-card > summary {
+      min-height:82px;padding:15px 0!important;gap:12px!important;
+    }
+    #tab-settings .settings-card > summary > span:first-child {
+      color:#26364a!important;font-size:1rem!important;font-weight:900!important;
+    }
+    #tab-settings .settings-card > summary > span:last-child {
+      color:#718096!important;font-size:.75rem!important;line-height:1.55;
+    }
+    #tab-settings .settings-card > summary:after {color:#8b98a8;font-size:1.35rem}
+    #tab-settings .settings-card > div:not(.contents) {border-top:1px solid #edf0f4!important}
+    #tab-settings .settings-card button {min-height:42px}
+    #tab-settings .settings-card label {line-height:1.6}
+    #tab-settings .settings-card input,
+    #tab-settings .settings-card select,
+    #tab-settings .settings-card textarea {min-height:44px}
+    #tab-settings .settings-card[open] {
+      position:fixed!important;inset:0!important;z-index:90!important;
+      width:100%!important;height:100dvh!important;margin:0!important;
+      padding:max(14px,env(safe-area-inset-top)) 18px max(26px,env(safe-area-inset-bottom))!important;
+      border:0!important;border-radius:0!important;overflow-y:auto!important;
+      background:#f5f7fa!important;box-shadow:none!important;
+    }
+    #tab-settings .settings-card[open] > summary {
+      position:sticky;top:0;z-index:2;background:#f5f7fa!important;
+      min-height:58px;padding:12px 0 15px!important;border-bottom:1px solid #e3e8ef;
+    }
+    #tab-settings .settings-card[open] > summary > span:first-child {font-size:1.12rem!important}
+    #tab-settings .settings-card[open] > div {max-width:850px;margin-inline:auto;padding-top:18px!important}
+    body[data-app-theme="dark"] #tab-settings > .glass-panel:first-child,
+    body[data-app-theme="dark"] #tab-settings .settings-theme-card {
+      background:linear-gradient(120deg,#172538,#121e2e)!important;border-color:#344256!important;
+    }
+    body[data-app-theme="dark"] #tab-settings .settings-eyebrow {color:#a9bfd8!important}
+    body[data-app-theme="dark"] #tab-settings .settings-card {
+      background:#151f2e!important;border-color:#344256!important;
+    }
+    body[data-app-theme="dark"] #tab-settings .settings-card > summary,
+    body[data-app-theme="dark"] #tab-settings .settings-card > summary > span:first-child {
+      color:#edf2f7!important;
+    }
+    body[data-app-theme="dark"] #tab-settings .settings-card > summary > span:last-child {color:#aebdce!important}
+    body[data-app-theme="dark"] #tab-settings .settings-card[open],
+    body[data-app-theme="dark"] #tab-settings .settings-card[open] > summary {background:#101a29!important}
+    body[data-app-theme="dark"] #tab-settings .settings-card > div {border-color:#344256!important}
+    @media(max-width:680px) {
+      #tab-settings .settings-grid {grid-template-columns:1fr;gap:10px}
+      #tab-settings .settings-theme-card {align-items:flex-start;flex-direction:column}
+      #tab-settings .settings-theme-card button {width:100%;min-height:44px}
+      #tab-settings .settings-card > summary {min-height:74px}
+    }
+
     #toast-container {color:#20242b}
     #toast-container {color:#20242b}
     @media (max-width:520px) {
@@ -1139,11 +1215,11 @@
           <div><h2 class="text-lg font-extrabold text-white">إعدادات النظام</h2><p class="text-xs text-slate-400 mt-1">كل ما تحتاجه لإدارة المكتب والبيانات والتطبيق في مكان واحد.</p></div>
         </div>
       </div>
-      <div class="app-theme-toggle"><div><strong>مظهر التطبيق</strong><p class="text-sm text-slate-500">اختر الوضع النهاري أو الليلي.</p></div><button type="button" id="app-theme-toggle-btn" onclick="APP_THEME.toggle()">🌙 تفعيل الوضع الليلي</button></div>
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- إعدادات المكتب والعملة -->
-        <div class="lg:col-span-6 glass-panel rounded-2xl p-4 space-y-4">
-          <details class="group">
+      <div class="app-theme-toggle settings-theme-card"><div class="settings-theme-copy"><span class="settings-eyebrow">التخصيص</span><strong>مظهر التطبيق</strong><p class="text-sm text-slate-500">بدّل بين الوضع النهاري والليلي فوراً، ويُحفظ اختيارك تلقائياً.</p></div><button type="button" id="app-theme-toggle-btn" onclick="APP_THEME.toggle()">🌙 تفعيل الوضع الليلي</button></div>
+      <div class="settings-grid">
+        <!-- بطاقات الإعدادات؛ display:contents يجعل كل مجموعة بطاقة مستقلة -->
+        <div class="contents">
+          <details class="group settings-card">
             <summary><span>🏢 بيانات المكتب والمشروع</span><span class="text-xs font-normal text-slate-500">الاسم، العقد، العملة ومعلومات المشروع</span></summary>
             <form onsubmit="saveOfficeSettings(event)" class="space-y-3 text-xs sm:text-sm">
             <div>
@@ -1220,7 +1296,7 @@
           </details>
 
           <!-- الأمان والحماية -->
-          <details class="group border-t border-slate-800 pt-4">
+          <details class="group settings-card">
             <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">🔒 الأمان والحماية</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
             <div class="pt-3 space-y-3">
             <h3 class="text-xs text-slate-400">إدارة قفل التطبيق وكلمة المرور</h3>
@@ -1249,13 +1325,13 @@
           </details>
 
           <!-- المزامنة السحابية -->
-          <details class="group border-t border-slate-800 pt-4">
+          <details class="group settings-card">
             <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">☁️ المزامنة السحابية</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
             <div id="cloud-sync-panel" class="pt-3"></div>
           </details>
 
           <!-- النسخ الاحتياطي والاستيراد -->
-          <details class="group border-t border-slate-800 pt-4">
+          <details class="group settings-card">
             <summary class="cursor-pointer list-none flex items-center justify-between gap-3 py-1"><span class="font-extrabold text-sm text-white">💾 النسخ الاحتياطي وإدارة البيانات</span><span class="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
             <div class="pt-3 space-y-3">
             <h3 class="text-sm font-extrabold text-white">النسخ الاحتياطي وإدارة البيانات</h3>
@@ -1281,7 +1357,7 @@
         </div>
 
         <!-- تحديث التطبيق -->
-        <details class="lg:col-span-12 group">
+        <details class="group settings-card">
           <summary><span>🔄 تحديث التطبيق</span><span class="text-xs font-normal text-slate-500">التحقق من وجود إصدار جديد</span></summary>
           <div class="space-y-3">
           <div class="flex items-center gap-3">
@@ -1296,7 +1372,7 @@
         </details>
 
         <!-- رأس المال ودفعات الشركاء -->
-        <details class="lg:col-span-6 group">
+        <details class="group settings-card">
           <summary><span>🏦 رأس المال وتمويل المشروع</span><span class="text-xs font-normal text-slate-500">إضافة ومراجعة دفعات التمويل</span></summary>
           <div class="space-y-4">
           <p class="text-xs text-slate-500">أضف رأس المال الابتدائي أو دفعات الشركاء ليظهر رصيد الصندوق النقدي بدقة.</p>
@@ -4031,6 +4107,7 @@
        ========================================================================= */
 
     function loadSampleDemoData() {
+      if (!confirm('تنبيه مهم: تحميل البيانات التجريبية سيستبدل بيانات المشروع الحالي بالكامل بأمثلة افتراضية. لن تتأثر المشاريع الأخرى. أنشئ نسخة احتياطية أولاً إذا كانت لديك بيانات تريد الاحتفاظ بها. هل تريد المتابعة؟')) return;
       state = createEmptyState();
       state.bannerDismissed = true;
 
