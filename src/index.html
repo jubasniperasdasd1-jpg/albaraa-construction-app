@@ -308,7 +308,7 @@
     }
     .nav-btn[aria-current="page"] { background:#eef4ff !important; color:#24599b !important; border-color:#cdddf4 !important; }
     #kpi-strip { display:none !important; }
-    #btn-back-home { background:#fff !important; color:#20242b !important; border:1px solid #e5e7eb !important; box-shadow:none !important; }
+    #btn-back-home { display:none !important; }
     main { padding:14px 12px 30px !important; max-width:1100px !important; }
     main section { color:#20242b !important; }
     main .glass-panel, .glass-panel {
@@ -362,14 +362,14 @@
       position:sticky; top:0; z-index:2; background:#f5f6f8; padding:12px 0 16px !important;
       border-bottom:1px solid #e5e7eb; margin-bottom:12px;
     }
-    #tab-settings details[open] > summary:before {content:'‹ رجوع';color:#2563a6;font-size:.82rem;font-weight:800;white-space:nowrap}
+    #tab-settings details[open] > summary:before {content:none !important;display:none !important}
     #tab-settings details > div {border-top:1px solid #eef0f2;padding:14px 0 16px !important}
     #tab-settings .text-amber-300, #tab-settings .text-sky-300, #tab-settings .text-emerald-400 {color:#315f91 !important}
     #tab-settings .bg-slate-900, #tab-settings .bg-slate-950, #tab-settings .bg-slate-800 {background:#f7f8fa !important;color:#303640 !important}
     #tab-settings .border-slate-700, #tab-settings .border-slate-800 {border-color:#e5e7eb !important}
     #tab-settings button.bg-amber-500, #tab-settings button.bg-sky-600 {color:#fff !important}
     html{font-size:16px}body,body button,body input,body select,body textarea{font-family:'Tajawal','Cairo',sans-serif!important}body{font-size:16px!important;line-height:1.65!important}main label,main input,main select,main textarea,main button{font-size:.96rem!important}main h1{font-size:1.55rem!important}main h2{font-size:1.25rem!important}main h3{font-size:1.1rem!important}
-    body[data-app-theme="dark"]{background:#111827!important;color:#e5e7eb!important}body[data-app-theme="dark"] header#app-header,body[data-app-theme="dark"] .glass-panel,body[data-app-theme="dark"] main .glass-panel,body[data-app-theme="dark"] #tab-settings details{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] main,body[data-app-theme="dark"] main section,body[data-app-theme="dark"] main h1,body[data-app-theme="dark"] main h2,body[data-app-theme="dark"] main h3,body[data-app-theme="dark"] main h4,body[data-app-theme="dark"] main label,body[data-app-theme="dark"] main strong,body[data-app-theme="dark"] main summary{color:#f3f4f6!important}body[data-app-theme="dark"] main p,body[data-app-theme="dark"] main .text-slate-400,body[data-app-theme="dark"] main .text-slate-500{color:#cbd5e1!important}body[data-app-theme="dark"] main input,body[data-app-theme="dark"] main select,body[data-app-theme="dark"] main textarea{background:#111827!important;color:#f9fafb!important;border-color:#4b5563!important}body[data-app-theme="dark"] #tab-settings details[open],body[data-app-theme="dark"] #tab-settings details[open]>summary{background:#111827!important}body[data-app-theme="dark"] #tab-home .hm-section{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] #btn-back-home,body[data-app-theme="dark"] #btn-main-menu{background:#1f2937!important;color:#f9fafb!important;border-color:#4b5563!important}.app-theme-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}body[data-app-theme="dark"] .app-theme-toggle{background:#1f2937;border-color:#374151}.app-theme-toggle button{border-radius:11px;padding:9px 14px;font-weight:800;background:#e8f0ff;color:#24558b}body[data-app-theme="dark"] .app-theme-toggle button{background:#334155;color:#e2e8f0}
+    body[data-app-theme="dark"]{background:#111827!important;color:#e5e7eb!important}body[data-app-theme="dark"] header#app-header,body[data-app-theme="dark"] .glass-panel,body[data-app-theme="dark"] main .glass-panel,body[data-app-theme="dark"] #tab-settings details{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] main,body[data-app-theme="dark"] main section,body[data-app-theme="dark"] main h1,body[data-app-theme="dark"] main h2,body[data-app-theme="dark"] main h3,body[data-app-theme="dark"] main h4,body[data-app-theme="dark"] main label,body[data-app-theme="dark"] main strong,body[data-app-theme="dark"] main summary{color:#f3f4f6!important}body[data-app-theme="dark"] main p,body[data-app-theme="dark"] main .text-slate-400,body[data-app-theme="dark"] main .text-slate-500{color:#cbd5e1!important}body[data-app-theme="dark"] main input,body[data-app-theme="dark"] main select,body[data-app-theme="dark"] main textarea{background:#111827!important;color:#f9fafb!important;border-color:#4b5563!important}body[data-app-theme="dark"] #tab-settings details[open],body[data-app-theme="dark"] #tab-settings details[open]>summary{background:#111827!important}body[data-app-theme="dark"] #tab-home .hm-section{background:#1f2937!important;color:#f3f4f6!important;border-color:#374151!important}body[data-app-theme="dark"] #btn-back-home{display:none!important}body[data-app-theme="dark"] #btn-main-menu{background:#1f2937!important;color:#f9fafb!important;border-color:#4b5563!important}.app-theme-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}body[data-app-theme="dark"] .app-theme-toggle{background:#1f2937;border-color:#374151}.app-theme-toggle button{border-radius:11px;padding:9px 14px;font-weight:800;background:#e8f0ff;color:#24558b}body[data-app-theme="dark"] .app-theme-toggle button{background:#334155;color:#e2e8f0}
     #toast-container {color:#20242b}
     @media (max-width:520px) {
       #header-office-name {font-size:1.05rem !important}
@@ -1483,29 +1483,37 @@
     let state = createEmptyState();
     let activeMainTab = 'home';
     const mainTabHistory=[];
-    function goBackOneStep(){const d=document.querySelector('#tab-settings details[open]');if(d){d.open=false;return true;}const prev=mainTabHistory.pop()||'home';return switchMainTab(prev,{fromHistory:true});}
-    // سحب من حافة الشاشة إلى الداخل للتنقل خطوة واحدة للخلف.
+    function goBackOneStep(){
+      const detail=document.querySelector('#tab-settings details[open]');
+      if(detail){detail.open=false;return true;}
+      const previous=mainTabHistory.length?mainTabHistory.pop():'home';
+      if(previous===activeMainTab)return false;
+      return switchMainTab(previous,{fromHistory:true});
+    }
+    // السحب من منتصف حافة الشاشة إلى الداخل هو وسيلة الرجوع الوحيدة بين الشاشات.
     (function installEdgeBackGesture(){
-      let start=null;
-      const edge=28, threshold=76, verticalLimit=90;
-      document.addEventListener('touchstart',e=>{
-        if(e.touches.length!==1)return;
-        const t=e.touches[0], w=window.innerWidth;
-        if(t.clientY<70||t.clientY>window.innerHeight-70)return;
-        if(t.clientX<=edge)start={x:t.clientX,y:t.clientY,side:'left'};
-        else if(t.clientX>=w-edge)start={x:t.clientX,y:t.clientY,side:'right'};
+      let start=null,handled=false;
+      const edge=68,threshold=64,verticalLimit=105;
+      document.addEventListener('touchstart',event=>{
+        if(event.touches.length!==1){start=null;return;}
+        const touch=event.touches[0],width=window.innerWidth;
+        if(touch.clientY<76||touch.clientY>window.innerHeight-76){start=null;return;}
+        if(touch.clientX<=edge)start={x:touch.clientX,y:touch.clientY,side:'left'};
+        else if(touch.clientX>=width-edge)start={x:touch.clientX,y:touch.clientY,side:'right'};
         else start=null;
+        handled=false;
       },{passive:true});
-      document.addEventListener('touchend',e=>{
-        if(!start||!e.changedTouches.length){start=null;return;}
-        const t=e.changedTouches[0],dx=t.clientX-start.x,dy=Math.abs(t.clientY-start.y),ok=dy<verticalLimit&&(start.side==='left'?dx>threshold:dx< -threshold);
-        start=null;
-        if(!ok)return;
+      document.addEventListener('touchmove',event=>{
+        if(!start||handled||event.touches.length!==1)return;
+        const touch=event.touches[0],dx=touch.clientX-start.x,dy=Math.abs(touch.clientY-start.y);
+        const valid=dy<verticalLimit&&(start.side==='left'?dx>=threshold:dx<=-threshold);
+        if(!valid)return;
         const active=document.activeElement;
         if(active&&/INPUT|TEXTAREA|SELECT/.test(active.tagName))return;
-        if(goBackOneStep())e.preventDefault();
+        handled=true;event.preventDefault();goBackOneStep();start=null;
       },{passive:false});
-      document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
+      document.addEventListener('touchend',()=>{start=null;handled=false;},{passive:true});
+      document.addEventListener('touchcancel',()=>{start=null;handled=false;},{passive:true});
     })();
     let unitsPlanView = 'ground'; // ground | residential | list
     let selectedResFloor = 1;
