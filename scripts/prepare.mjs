@@ -20,7 +20,7 @@ copyIf('src/cloud-sync.js', path.join(out, 'cloud-sync.js'));
 copyIf('src/update-check.js', path.join(out, 'update-check.js'));
 
 // 4) Biometric authentication: bundle the Capacitor 6-compatible native plugin for the offline WebView.
-fs.writeFileSync(path.join(out, 'biometric-entry.js'), "import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';\\nwindow.AlBaraaBiometric = { checkBiometry: () => BiometricAuth.checkBiometry(), authenticate: (options) => BiometricAuth.authenticate(options) };\\n");
+fs.writeFileSync(path.join(out, 'biometric-entry.js'), "import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';\nwindow.AlBaraaBiometric = { checkBiometry: () => BiometricAuth.checkBiometry(), authenticate: (options) => BiometricAuth.authenticate(options) };\n");
 execFileSync(process.execPath, ['node_modules/esbuild/bin/esbuild', path.join(out, 'biometric-entry.js'), '--bundle', '--format=iife', '--platform=browser', '--target=es2020', '--outfile=' + path.join(out, 'biometric-auth.js')], { stdio: 'inherit' });
 fs.rmSync(path.join(out, 'biometric-entry.js'), { force: true });
 log.push('Biometric authentication: bundled locally');
