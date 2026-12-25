@@ -132,13 +132,15 @@
     const orgResult = await c.from('organizations').select('id,name').eq('owner_id', user.id).maybeSingle();
     if (orgResult.error) throw orgResult.error;
     const org = orgResult.data;
-    if (!org) {
+    if (!org || org.name !== 'مكتب البراء للمقاولات') {
       organizationId = null; armed = false; revision = 0;
-      throw new Error('هذا الحساب غير مرتبط بمؤسسة مالكة. تم إيقاف الدخول دون إنشاء مؤسسة جديدة أو تغيير أي بيانات. استخدم حساب مالك مكتب البراء للمقاولات.');
-    }
-    if (org.name !== 'مكتب البراء للمقاولات') {
-      organizationId = null; armed = false; revision = 0;
-      throw new Error('هذا الحساب مرتبط بمؤسسة مختلفة، ولا يملك صلاحية الدخول إلى مكتب البراء للمقاولات.');
+      user = null;
+      // لا نُبقي جلسة حساب غير مالك محفوظة على الجهاز.
+      await c.auth.signOut();
+      if (!org) {
+        throw new Error('هذا الحساب غير مرتبط بمؤسسة مالكة. تم تسجيل خروجه من الخدمة السحابية دون إنشاء مؤسسة أو تغيير أي بيانات.');
+      }
+      throw new Error('هذا الحساب مرتبط بمؤسسة مختلفة، لذلك تم تسجيل خروجه من الخدمة السحابية.');
     }
     organizationId = org.id;
     await refresh();
