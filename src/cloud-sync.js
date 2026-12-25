@@ -85,7 +85,8 @@
           <label class="text-[11px] text-slate-300">كلمة مرور حساب Supabase Auth</label>
           <input id="cloud-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm text-white" />
           <div class="flex flex-wrap gap-2">
-            <button onclick="AlBaraaCloud.signIn()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">دخول / ربط الحساب</button>
+            <button onclick="AlBaraaCloud.signIn()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">تسجيل الدخول</button>
+            <button onclick="AlBaraaCloud.requestPasswordReset()" class="px-3 py-2 rounded-xl bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">نسيت كلمة المرور؟</button>
             <button onclick="AlBaraaCloud.signOut()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 text-xs font-bold">تسجيل الخروج</button>
           </div>
         </div>
@@ -203,6 +204,23 @@
       render();
     } catch (e) { setStatus(friendly(e), 'error'); }
     finally { busy = false; }
+  }
+  async function requestPasswordReset() {
+    try {
+      if (busy) return;
+      const email = ($('cloud-email')?.value || '').trim().toLowerCase();
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        throw new Error('أدخل البريد الإلكتروني المسجل أولاً.');
+      }
+      const c = makeClient();
+      busy = true;
+      setStatus('جارٍ طلب رسالة استعادة كلمة المرور…', 'muted');
+      const result = await c.auth.resetPasswordForEmail(email);
+      if (result.error) throw result.error;
+      setStatus('إذا كان البريد مسجلاً، ستصلك رسالة لاستعادة كلمة المرور. افتح الرسالة واتبع الرابط. لا تشارك رابط الاستعادة مع أي شخص.', 'ok');
+    } catch (e) {
+      setStatus(friendly(e), 'error');
+    } finally { busy = false; }
   }
   async function signOut() {
     try {
@@ -331,7 +349,7 @@
       } else setStatus('إعداد الاتصال محفوظ. سجّل الدخول بحساب المالك للمتابعة.', 'warn');
     } catch (e) { setStatus(friendly(e), 'error'); }
   }
-  window.AlBaraaCloud = { render, saveConfig, signIn, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
+  window.AlBaraaCloud = { render, saveConfig, signIn, requestPasswordReset, signOut, refresh, uploadLocal, pullRemote, scheduleSync, init };
   window.addEventListener('online', () => {
     if (user && organizationId) {
       if (armed) scheduleSync();
