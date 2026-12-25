@@ -77,8 +77,20 @@ const salesHelpers = new Function(
   salesHelperSource + '; return { getSalesCurrencyTotals, formatSalesCurrencyBreakdown, formatSalesCollectionRates };'
 )(
   (unit, settings) => ['USD', 'SYP'].includes(unit.sale.currency)
-    ? unit.sale.currency : (settings && settings.currency) === '
-
+    ? unit.sale.currency : (settings && settings.currency) === String.fromCharCode(36) ? 'USD' : 'SYP',
+  unit => Number(unit.paid) || 0,
+  { settings: { currency: String.fromCharCode(36) } }
+);
+const sampleSales = [
+  { sale: { currency: 'USD', price: 100 }, paid: 40 },
+  { sale: { currency: 'SYP', price: 2000 }, paid: 500 },
+  { sale: { price: 50 }, paid: 10 }
+];
+const sampleTotals = salesHelpers.getSalesCurrencyTotals(sampleSales, { currency: String.fromCharCode(36) });
+assert.deepEqual(sampleTotals.USD, { contracts: 150, collected: 50, receivables: 100 }, 'USD totals must be calculated independently.');
+assert.deepEqual(sampleTotals.SYP, { contracts: 2000, collected: 500, receivables: 1500 }, 'SYP totals must be calculated independently.');
+assert.equal(salesHelpers.formatSalesCollectionRates(sampleTotals), 'USD 33% · SYP 25%', 'Collection rates must never divide values from different currencies.');
+assert.ok(salesHelpers.formatSalesCurrencyBreakdown(sampleTotals, 'receivables').includes('ل.س'), 'SYP debt must retain its currency label.');
 const projectSummaryStart = html.indexOf('function printProjectSummary() {');
 const projectSummaryEnd = html.indexOf('function renderCurrentView()', projectSummaryStart);
 assert.ok(projectSummaryStart >= 0 && projectSummaryEnd > projectSummaryStart, 'Project summary PDF boundaries are missing.');
