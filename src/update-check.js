@@ -50,15 +50,32 @@
     document.getElementById('albaraa-update-download').addEventListener('click', async event => {
       const button = event.currentTarget;
       if (!releaseAssetUrl || button.disabled) return;
+      const progress = document.getElementById('albaraa-update-progress');
+      const progressText = document.getElementById('albaraa-update-progress-text');
       if (!window.AlBaraaUpdater || typeof window.AlBaraaUpdater.downloadAndInstall !== 'function') {
-        setStatus('ميزة التحديث المباشر غير موجودة في هذه النسخة. يلزم تثبيت إصدار التحديث الأول يدوياً مرة واحدة.');
+        const message = 'هذه النسخة لا تحتوي على مكوّن التحديث الداخلي بعد. يلزم تثبيت هذا الإصدار يدوياً مرة واحدة؛ بعد ذلك ستتمكن من تنزيل التحديثات من داخل التطبيق.';
+        setStatus(message);
+        if (progressText) progressText.textContent = message;
+        button.textContent = 'تنزيل الإصدار التأسيسي';
+        button.disabled = false;
+        button.style.opacity = '1';
+        let link = document.getElementById('albaraa-update-manual-link');
+        if (!link && progressText) {
+          link = document.createElement('a');
+          link.id = 'albaraa-update-manual-link';
+          link.href = releaseAssetUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'فتح ملف APK للتثبيت اليدوي';
+          link.style.cssText = 'display:inline-block;margin-top:8px;color:#fbbf24;font-weight:800;text-decoration:underline';
+          progressText.appendChild(document.createElement('br'));
+          progressText.appendChild(link);
+        }
         return;
       }
       button.disabled = true;
       button.style.opacity = '.65';
       button.textContent = 'جارٍ تنزيل التحديث...';
-      const progress = document.getElementById('albaraa-update-progress');
-      const progressText = document.getElementById('albaraa-update-progress-text');
       try {
         await window.AlBaraaUpdater.downloadAndInstall(releaseAssetUrl, percent => {
           if (progress) progress.style.width = percent + '%';
@@ -69,7 +86,9 @@
         if (progressText) progressText.textContent = 'وافق على التثبيت في نافذة Android لإكمال التحديث.';
       } catch (error) {
         const message = String(error && error.message || error || 'خطأ غير معروف');
-        setStatus('تعذر تثبيت التحديث: ' + message);
+        const visibleError = 'تعذر إكمال التحديث: ' + message;
+        setStatus(visibleError);
+        if (progressText) progressText.textContent = visibleError + ' — يمكنك الضغط على إعادة المحاولة بعد معالجة السبب.';
         button.disabled = false;
         button.style.opacity = '1';
         button.textContent = 'إعادة المحاولة';
