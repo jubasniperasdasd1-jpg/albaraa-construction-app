@@ -95,16 +95,16 @@ assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main 
 assert.equal((html.match(/const REPORTS = \(\(\) => \{/g) || []).length, 1, 'The reports module must not be duplicated.');
 assert.ok(workflow.includes('registerPlugin(HtmlPrintPlugin.class)'), 'Native print plugin must be registered by the Android build workflow.');
 
-const homeStart = html.indexOf('const HM = (() => {');
-const homeEnd = html.indexOf('function renderAll()', homeStart);
-assert.ok(homeStart >= 0 && homeEnd > homeStart, 'Home print actions module boundaries are missing.');
-const homeCode = html.slice(homeStart, homeEnd);
-assert.ok(homeCode.includes('printStmt()') && homeCode.includes('printDaily()'), 'Home quick report actions must expose direct printer actions.');
-assert.ok(homeCode.includes("exportPrintAreaToPDF('كشف_حساب_"), 'Workshop statement must export directly to PDF.');
-assert.ok(homeCode.includes("exportPrintAreaToPDF('الحركة_اليومية_"), 'Daily movement must export directly to PDF.');
-assert.ok(homeCode.includes('استحقاق فاتورة') && homeCode.includes('دفعة نقدية · صادر'), 'Daily movement PDF must distinguish invoice accruals from actual cash payments.');
-assert.ok(homeCode.includes("'<tbody>' + (rows ||"), 'Daily movement PDF must include actual movement rows.');
-assert.ok(!homeCode.includes("g('hs-out')") && !homeCode.includes('showStmt()') && !homeCode.includes('showDaily()'), 'Home quick reports must not render long in-app report previews.');
+const homePrintStart = html.indexOf('const HM = (() => {');
+const homePrintEnd = html.indexOf('function renderAll()', homePrintStart);
+assert.ok(homePrintStart >= 0 && homePrintEnd > homePrintStart, 'Home print actions module boundaries are missing.');
+const homePrintCode = html.slice(homePrintStart, homePrintEnd);
+assert.ok(homePrintCode.includes('printStmt()') && homePrintCode.includes('printDaily()'), 'Home quick report actions must expose direct printer actions.');
+assert.ok(homePrintCode.includes("exportPrintAreaToPDF('كشف_حساب_"), 'Workshop statement must export directly to PDF.');
+assert.ok(homePrintCode.includes("exportPrintAreaToPDF('الحركة_اليومية_"), 'Daily movement must export directly to PDF.');
+assert.ok(homePrintCode.includes('استحقاق فاتورة') && homePrintCode.includes('دفعة نقدية · صادر'), 'Daily movement PDF must distinguish invoice accruals from actual cash payments.');
+assert.ok(homePrintCode.includes("'<tbody>' + (rows ||"), 'Daily movement PDF must include actual movement rows.');
+assert.ok(!homePrintCode.includes("g('hs-out')") && !homePrintCode.includes('showStmt()') && !homePrintCode.includes('showDaily()'), 'Home quick reports must not render long in-app report previews.');
 
 const supplierListStart = html.indexOf('function renderSupplierLedger() {');
 const supplierListEnd = html.indexOf('function printSupplierAccount(supplier) {', supplierListStart);
