@@ -130,13 +130,14 @@
     }
     const orgResult = await c.from('organizations').select('id,name').eq('owner_id', user.id).maybeSingle();
     if (orgResult.error) throw orgResult.error;
-    let org = orgResult.data;
+    const org = orgResult.data;
     if (!org) {
-      const created = await c.from('organizations').insert({
-        owner_id: user.id, name: 'مكتب البراء للمقاولات'
-      }).select('id,name').single();
-      if (created.error) throw created.error;
-      org = created.data;
+      organizationId = null; armed = false; revision = 0;
+      throw new Error('هذا الحساب غير مرتبط بمؤسسة مالكة. تم إيقاف الدخول دون إنشاء مؤسسة جديدة أو تغيير أي بيانات. استخدم حساب مالك مكتب البراء للمقاولات.');
+    }
+    if (org.name !== 'مكتب البراء للمقاولات') {
+      organizationId = null; armed = false; revision = 0;
+      throw new Error('هذا الحساب مرتبط بمؤسسة مختلفة، ولا يملك صلاحية الدخول إلى مكتب البراء للمقاولات.');
     }
     organizationId = org.id;
     await refresh();
