@@ -4450,6 +4450,55 @@
       } catch (err) { console.warn('Arabic print defaults:', err); }
     }
 
+    // Android WebView may route window.open('_blank') to an external browser.
+    // Intercept blank print windows before they leave the app and route window.print()
+    // directly to the native Android PrintManager plugin.
+    (function installAndroidPrintWindowBridge() {
+      const originalOpen = window.open.bind(window);
+      const isAndroid = () => !!(window.Capacitor &&
+        typeof window.Capacitor.getPlatform === 'function' &&
+        window.Capacitor.getPlatform() === 'android');
+      window.open = function(url, target, features) {
+        const blankTarget = (!url || url === 'about:blank') && (!target || target === '_blank');
+        if (!isAndroid() || !blankTarget) return originalOpen(url, target, features);
+        const frame = document.createElement('iframe');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none;';
+        document.body.appendChild(frame);
+        const printWindow = frame.contentWindow;
+        let submitted = false;
+        const nativePrint = () => {
+          if (submitted) return;
+          submitted = true;
+          if (!window.AlBaraaPrint || typeof window.AlBaraaPrint.printHtml !== 'function') {
+            showToast('محرك PDF الأصلي غير جاهز. لم يتم فتح المتصفح أو إنشاء صورة. أعد المحاولة بعد تحديث التطبيق.','error');
+            submitted = false;
+            return;
+          }
+          try {
+            const doc = printWindow.document;
+            const html = '<!doctype html>' + doc.documentElement.outerHTML;
+            const complete = html.includes('<base ') ? html :
+              html.replace(/<head([^>]*)>/i, '<head$1><base href="file:///android_asset/public/">');
+            const title = (doc.title || 'تقرير مكتب البراء').slice(0,100);
+            window.AlBaraaPrint.printHtml({html:complete,paperSize:'A4',jobName:title})
+              .then(() => showToast('تم فتح الطباعة الأصلية في Android. اختر «حفظ كملف PDF».','success'))
+              .catch(err => {
+                submitted = false;
+                console.error('Android print bridge failed:',err);
+                showToast('تعذرت الطباعة الأصلية: '+(err && err.message ? err.message : 'خطأ غير معروف'),'error');
+              });
+          } catch (err) {
+            submitted = false;
+            console.error('Android print bridge preparation failed:',err);
+            showToast('تعذرت تهيئة PDF الأصلي.','error');
+          }
+        };
+        try { printWindow.print = nativePrint; } catch (_) {}
+        return printWindow;
+      };
+    })();
+
     /* ===== سجل العمال والرواتب: كل دفعة مرتبطة بحركة صرف واحدة في الصندوق ===== */
 
     const PAYROLL = (() => {
