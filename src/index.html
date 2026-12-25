@@ -4677,7 +4677,7 @@
     })();
 
     /* ===== المحاضر (كل محضر له بياناته ونفس الواجهة) + بيانات الورشات المشتركة ===== */
-    const G = { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0 };
+    const G = { workshops: [], winv: [], wpay: [], wcash: [], wlog: [], wlastRate: 0, dailyBalances: {} };
     function saveIndex() { try { localStorage.setItem(PJ_INDEX, JSON.stringify(projIndex)); notifyCloudChange(); } catch (e) { showToast('تعذّر حفظ فهرس المحاضر!', 'error'); } }
     function saveG() { try { localStorage.setItem(GLOBAL_KEY, JSON.stringify(G)); notifyCloudChange(); } catch (e) { showToast('تعذّر حفظ بيانات الورشات!', 'error'); } }
     function initProjects() {
@@ -4706,7 +4706,7 @@
     function loadG() {
       try {
         const raw = localStorage.getItem(GLOBAL_KEY);
-        if (raw) { Object.assign(G, JSON.parse(raw)); return; }
+        if (raw) { Object.assign(G, JSON.parse(raw)); if (!G.dailyBalances || typeof G.dailyBalances !== 'object') G.dailyBalances = {}; return; }
       } catch (e) { return; }
       /* أول تشغيل: ننقل ما سُجّل سابقًا في تبويب الورشات إلى المخزن المشترك */
       if (projIndex.active === 'p1') {
@@ -5150,16 +5150,22 @@
       function dailyReportHtml() {
         const date=dailyDate||todayISO();
         const inScope=x=>generalView||!x.proj||x.proj===projIndex.active;
-        const pays=(Array.isArray(G.wpay)?G.wpay:[]).filter(x=>!x.void&&x.date===date&&x.source==='journal'&&inScope(x));
-        const cash=(Array.isArray(G.wcash)?G.wcash:[]).filter(x=>!x.void&&x.date===date&&x.source==='journal');
+        // يشمل السجل القديم والجديد؛ المصدر ليس معيارًا لاستبعاد حركة نقدية صحيحة.
+        const pays=(Array.isArray(G.wpay)?G.wpay:[]).filter(x=>!x.void&&x.date===date&&inScope(x));
+        const cash=(Array.isArray(G.wcash)?G.wcash:[]).filter(x=>!x.void&&x.date===date);
         const movements=[];
-        const add=(type,box,amount,title,detail,time)=>{const n=num(amount);if(n>0&&['USD','SYP'].includes(box))movements.push({type,box,amount:n,title,detail,time:time||''});};
-        pays.forEach(x=>{const p=(G.workshops||[]).find(z=>z.id===x.party),pr=projIndex.list.find(z=>z.id===x.proj);add('out',x.box,x.paid,(x.adv?'دفعة على الحساب':'دفعة')+' — '+(p?.name||'جهة غير معروفة'),(p?.kind==='s'?'مورد مواد':'ورشة')+' · '+(pr?.name||'محضر غير محدد')+(x.note?' · '+x.note:''),x.time);});
-        cash.forEach(x=>{const note=x.note||'';if(x.kind==='in')add('in',x.box,x.amount,'قبض / إيداع إلى الصندوق',note,x.time);else if(x.kind==='office')add('out',x.box,x.amount,'مصروف المكتب',note,x.time);else if(x.kind==='dir')add('out',x.box,x.amount,'سحب المدير',note,x.time);else if(x.kind==='xfer'){add('out',x.box,x.amount,'تحويل عملة — صادر',note,x.time);add('in',x.to,x.toAmt,'تحويل عملة — وارد',note,x.time);}});
+        const add=(id,type,box,amount,title,detail,time,kind)=>{const n=num(amount);if(n>0&&['USD','SYP'].includes(box))movements.push({id:id||'',type,box,amount:n,title,detail,time:time||'',kind:kind||''});};
+        pays.forEach(x=>{const p=(G.workshops||[]).find(z=>z.id===x.party),pr=projIndex.list.find(z=>z.id===x.proj);add(x.id,'out',x.box,x.paid,(x.adv?'دفعة على الحساب':'دفعة')+' — '+(p?.name||'جهة غير معروفة'),(p?.kind==='s'?'مورد مواد':'ورشة')+' · '+(pr?.name||'محضر غير محدد')+(x.note?' · '+x.note:''),x.time,x.adv?'advance':'payment');});
+        cash.forEach(x=>{const note=x.note||'';if(x.kind==='in')add(x.id,'in',x.box,x.amount,'قبض / إيداع إلى الصندوق',note,x.time,'receipt');else if(x.kind==='office')add(x.id,'out',x.box,x.amount,'مصروف المكتب',note,x.time,'office');else if(x.kind==='dir')add(x.id,'out',x.box,x.amount,'سحب المدير',note,x.time,'manager');else if(x.kind==='xfer'){add(x.id,'out',x.box,x.amount,'تحويل عملة — صادر','إلى '+(x.to==='USD'?'صندوق الدولار':'صندوق الليرة السورية')+(note?' · '+note:''),x.time,'transfer-out');add(x.id,'in',x.to,x.toAmt,'تحويل عملة — وارد','من '+(x.box==='USD'?'صندوق الدولار':'صندوق الليرة السورية')+(note?' · '+note:''),x.time,'transfer-in');}});
         movements.sort((a,b)=>(a.time||'').localeCompare(b.time||''));
-        const summaries=['USD','SYP'].map(box=>{const list=movements.filter(x=>x.box===box),inc=list.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0),out=list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0),label=box==='USD'?'صندوق الدولار':'صندوق الليرة السورية';return '<div class="glass-panel rounded-xl p-3"><div class="text-xs text-slate-400">'+label+'</div><div class="grid grid-cols-3 gap-1 mt-2 text-center"><div><div class="text-[10px] text-slate-400">الوارد</div><b class="text-emerald-400 text-sm">'+esc(money(inc,box))+'</b></div><div><div class="text-[10px] text-slate-400">الصادر</div><b class="text-rose-400 text-sm">'+esc(money(out,box))+'</b></div><div><div class="text-[10px] text-slate-400">صافي الحركة</div><b class="text-sm">'+esc(money(inc-out,box))+'</b></div></div></div>';}).join('');
-        const rows=movements.map(x=>'<div class="flex items-start justify-between gap-3 border-b border-slate-700 py-3"><div class="min-w-0"><div class="font-bold text-sm">'+esc(x.title)+'</div><div class="text-xs text-slate-400 mt-1">'+esc(x.detail||'—')+(x.time?' · '+esc(x.time):'')+'</div></div><div class="shrink-0 text-left"><div class="font-extrabold '+(x.type==='in'?'text-emerald-400':'text-rose-400')+'">'+(x.type==='in'?'+':'−')+' '+esc(money(x.amount,x.box))+'</div><div class="text-[10px] text-slate-500">'+(x.type==='in'?'وارد':'صادر')+'</div></div></div>').join('');
-        return '<section class="glass-panel rounded-xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base">📅 التقرير اليومي للحركة المالية</h3><p class="text-xs text-slate-400 mt-1">كشف مستقل لكل صندوق، مع اسم المستفيد والمحضر وسبب الدفع.</p></div><label class="text-xs text-slate-400">تاريخ التقرير<input type="date" value="'+esc(date)+'" onchange="REPORTS.dailyDate(this.value)" class="block mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+summaries+'</div><div><h4 class="font-bold text-sm mb-1">تفاصيل الحركات — '+esc(date)+'</h4>'+(rows||'<p class="text-sm text-slate-500 py-4 text-center">لا توجد حركات مالية مسجلة في هذا التاريخ.</p>')+'</div><p class="text-[10px] text-slate-500">الدفعات على الحساب حركة نقدية وليست استحقاقاً جديداً. تحويل العملة يظهر صادراً من صندوق وواردًا إلى الآخر.</p></section>';
+        const balances=G.dailyBalances||(G.dailyBalances={});
+        const day=balances[date]||{};
+        const latestActual=box=>Object.keys(balances).filter(d=>d<date&&balances[d]&&balances[d].actual&&Number.isFinite(Number(balances[d].actual[box]))).sort().pop();
+        const opening=box=>{if(day.opening&&day.opening[box]!==undefined&&day.opening[box]!==null&&day.opening[box]!=='')return num(day.opening[box]);const prev=latestActual(box);return prev?num(balances[prev].actual[box]):null;};
+        const summary=box=>{const list=movements.filter(x=>x.box===box),inc=round(list.filter(x=>x.type==='in').reduce((n,x)=>n+x.amount,0)),out=round(list.filter(x=>x.type==='out').reduce((n,x)=>n+x.amount,0)),net=round(inc-out),op=opening(box),expected=op===null?null:round(op+net),actual=day.actual&&day.actual[box]!==undefined&&day.actual[box]!==''?num(day.actual[box]):null,variance=expected===null||actual===null?null:round(actual-expected),label=box==='USD'?'صندوق الدولار':'صندوق الليرة السورية',field=(kind,value,placeholder)=>'<label class="block text-[11px] text-slate-400">'+kind+'<input type="number" step="0.01" inputmode="decimal" value="'+(value===null?'':esc(value))+'" placeholder="'+placeholder+'" onchange="REPORTS.dailyBalance(\''+date+'\',\''+box+'\',\''+(kind==='رصيد أول اليوم'?'opening':'actual')+'\',this.value)" class="w-full mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white tabular-nums"></label>';return '<div class="glass-panel rounded-xl p-3 space-y-3"><div class="font-bold text-sm">'+label+'</div><div class="grid grid-cols-3 gap-1 text-center"><div><div class="text-[10px] text-slate-400">الوارد</div><b class="text-emerald-400 text-xs sm:text-sm">'+esc(money(inc,box))+'</b></div><div><div class="text-[10px] text-slate-400">الصادر</div><b class="text-rose-400 text-xs sm:text-sm">'+esc(money(out,box))+'</b></div><div><div class="text-[10px] text-slate-400">صافي الحركة</div><b class="text-xs sm:text-sm">'+esc(money(net,box))+'</b></div></div><div class="grid grid-cols-2 gap-2">'+field('رصيد أول اليوم',op,'أدخل الرصيد')+field('النقد الفعلي آخر اليوم',actual,'أدخل العدّ الفعلي')+'</div><div class="rounded-lg bg-slate-900/70 p-2 text-xs space-y-1"><div class="flex justify-between gap-2"><span class="text-slate-400">الرصيد الدفتري المتوقع</span><b>'+(expected===null?'أدخل رصيد أول اليوم':esc(money(expected,box)))+'</b></div><div class="flex justify-between gap-2"><span class="text-slate-400">فرق المطابقة</span><b class="'+(variance===null?'text-slate-400':Math.abs(variance)<0.005?'text-emerald-400':'text-rose-400')+'">'+(variance===null?'بانتظار العدّ':esc(money(variance,box)))+'</b></div></div></div>';};
+        const summaries=['USD','SYP'].map(summary).join('');
+        const rows=movements.map(x=>'<details class="border-b border-slate-700 py-3"><summary class="cursor-pointer flex items-start justify-between gap-3 list-none"><span class="min-w-0"><span class="font-bold text-sm block">'+esc(x.title)+'</span><span class="text-xs text-slate-400 mt-1 block">'+esc(x.detail||'—')+(x.time?' · '+esc(x.time):'')+'</span><span class="text-[10px] text-sky-300">عرض تفاصيل الحركة</span></span><span class="shrink-0 text-left"><span class="font-extrabold block '+(x.type==='in'?'text-emerald-400':'text-rose-400')+'">'+(x.type==='in'?'+':'−')+' '+esc(money(x.amount,x.box))+'</span><span class="text-[10px] text-slate-500">'+(x.type==='in'?'وارد':'صادر')+'</span></span></summary><div class="mt-2 rounded-lg bg-slate-900/70 p-3 text-xs space-y-1"><div class="flex justify-between gap-2"><span class="text-slate-400">التاريخ</span><b>'+esc(date)+'</b></div><div class="flex justify-between gap-2"><span class="text-slate-400">الصندوق</span><b>'+(x.box==='USD'?'الدولار':'الليرة السورية')+'</b></div><div class="flex justify-between gap-2"><span class="text-slate-400">نوع الحركة</span><b>'+esc(x.kind)+'</b></div><div class="flex justify-between gap-2"><span class="text-slate-400">رقم السجل</span><b dir="ltr">'+esc(x.id||'—')+'</b></div></div></details>').join('');
+        return '<section class="glass-panel rounded-xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base">📅 التقرير اليومي للحركة المالية</h3><p class="text-xs text-slate-400 mt-1">حركة الصندوقين، أرصدة بداية ونهاية اليوم، ومطابقة النقد الفعلي.</p></div><label class="text-xs text-slate-400">تاريخ التقرير<input type="date" value="'+esc(date)+'" onchange="REPORTS.dailyDate(this.value)" class="block mt-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-white"></label></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+summaries+'</div><div><h4 class="font-bold text-sm mb-1">تفاصيل الحركات — '+esc(date)+'</h4>'+(rows||'<p class="text-sm text-slate-500 py-4 text-center">لا توجد حركات مالية مسجلة في هذا التاريخ.</p>')+'</div><p class="text-[10px] text-slate-500">الرصيد الافتتاحي يُدخل أول مرة، ثم يُقترح تلقائيًا من آخر عدّ فعلي محفوظ بتاريخ أسبق. الدفعة على الحساب حركة نقدية ولا تُنشئ استحقاقًا جديدًا. تحويل العملة يظهر في الصندوقين دون دمج العملات.</p></section>';
       }
       function projects() {
         return (generalView ? projIndex.list : projIndex.list.filter(p => p.id === projIndex.active))
@@ -5470,7 +5476,17 @@
         }
       }
       function setDailyDate(value) { dailyDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value||'')) ? value : todayISO(); render(); }
-      return {render,filter,reset,print,dailyDate:setDailyDate};
+      function setDailyBalance(date,box,kind,value) {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date||'')) || !['USD','SYP'].includes(box) || !['opening','actual'].includes(kind)) return;
+        const n=value===''?null:Number(value);
+        if (n!==null&&(!Number.isFinite(n)||n<0)) return showToast('أدخل مبلغًا صحيحًا غير سالب.','warn');
+        if (!G.dailyBalances || typeof G.dailyBalances!=='object') G.dailyBalances={};
+        const day=G.dailyBalances[date]||(G.dailyBalances[date]={});
+        day[kind]=day[kind]||{};
+        if (n===null) delete day[kind][box]; else day[kind][box]=round(n);
+        saveG(); render();
+      }
+      return {render,filter,reset,print,dailyDate:setDailyDate,dailyBalance:setDailyBalance};
     })();
 
     /* ===== مخططات المحاضر: قراءة صورة المخطط وبناء الوحدات تلقائيًا ===== */
