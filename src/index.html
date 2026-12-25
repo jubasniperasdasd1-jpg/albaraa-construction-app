@@ -823,7 +823,7 @@
       <!-- صافي الصندوق الحالي -->
       <div class="col-span-2 md:col-span-1 glass-panel rounded-2xl p-3.5 border-r-4 border-r-purple-500">
         <div class="text-[11px] text-slate-400 font-bold flex items-center justify-between">
-          <span>الرصيد النقدي بالصندوق</span>
+          <span>صافي حركات الصندوقين</span>
           <span>🏦</span>
         </div>
         <div id="kpi-cashbox" class="text-lg sm:text-xl font-black text-white mt-1 tabular-nums">$0</div>
@@ -1914,9 +1914,10 @@
       return `${formatted} ${cur}`;
     }
 
-    function unitSaleCurrency(unit) {
+    function unitSaleCurrency(unit, settings = state.settings) {
       if (unit && unit.sale && ['USD','SYP'].includes(unit.sale.currency)) return unit.sale.currency;
-      return state.settings.currency === '$' || state.settings.currency === '€' ? 'USD' : 'SYP';
+      const configured = settings && settings.currency;
+      return configured === '$' || configured === '€' || configured === 'USD' ? 'USD' : 'SYP';
     }
 
     function getUnitPaid(unit) {
@@ -2141,6 +2142,36 @@
       };
     }
 
+    function getSalesCurrencyTotals(units = state.units, settings = state.settings) {
+      const result = { USD: { contracts: 0, collected: 0, receivables: 0 }, SYP: { contracts: 0, collected: 0, receivables: 0 } };
+      (Array.isArray(units) ? units : []).forEach(unit => {
+        if (!unit || !unit.sale) return;
+        const bucket = result[unitSaleCurrency(unit, settings)];
+        const price = Math.max(0, Number(unit.sale.price) || 0);
+        const paid = Math.max(0, getUnitPaid(unit));
+        bucket.contracts += price; bucket.collected += paid; bucket.receivables += Math.max(0, price - paid);
+      });
+      return result;
+    }
+    function formatSalesCurrencyBreakdown(totals, field) {
+      const parts = [];
+      ['USD', 'SYP'].forEach(currency => {
+        const bucket = totals && totals[currency]; const amount = Number(bucket && bucket[field]) || 0;
+        if (amount <= 0.000001) return;
+        const formatted = amount.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        parts.push(currency === 'USD' ? formatted + ' $' : formatted + ' ل.س');
+      });
+      return parts.join(' · ') || '—';
+    }
+    function formatSalesCollectionRates(totals) {
+      const parts = [];
+      ['USD', 'SYP'].forEach(currency => {
+        const bucket = totals && totals[currency]; const contracts = Number(bucket && bucket.contracts) || 0;
+        if (contracts <= 0.000001) return;
+        parts.push(currency + ' ' + Math.round(((Number(bucket.collected) || 0) / contracts) * 100) + '%');
+      });
+      return parts.join(' · ') || 'لا توجد عقود مسجلة';
+    }
     function renderKPIsAndHeader() {
       const headerTitle = document.querySelector('#header-office-name > span:first-child');
       if (headerTitle) headerTitle.textContent = 'مكتب البراء للمقاولات';
@@ -2150,18 +2181,19 @@
       const f = computeFinancials();
       document.getElementById('kpi-expenses').textContent = formatMoney(f.totalExpenses);
       document.getElementById('kpi-supplier-debt').textContent = `ذمم للموردين: ${formatMoney(f.supplierDebt)}`;
-      document.getElementById('kpi-contracts').textContent = formatMoney(f.totalContracts);
+      const salesTotals = getSalesCurrencyTotals();
+      document.getElementById('kpi-contracts').textContent = formatSalesCurrencyBreakdown(salesTotals, 'contracts');
       document.getElementById('kpi-units-sold').textContent = `${f.soldApts} شقة/مكتب · ${f.soldShops} محل`;
-      document.getElementById('kpi-collected').textContent = formatMoney(f.totalCollected);
-      const pctCol = f.totalContracts > 0 ? Math.round((f.totalCollected / f.totalContracts) * 100) : 0;
-      document.getElementById('kpi-collected-pct').textContent = `نسبة التحصيل: ${pctCol}%`;
-      document.getElementById('kpi-receivables').textContent = formatMoney(f.totalReceivables);
+      document.getElementById('kpi-collected').textContent = formatSalesCurrencyBreakdown(salesTotals, 'collected');
+      document.getElementById('kpi-collected-pct').textContent = 'نسبة التحصيل: ' + formatSalesCollectionRates(salesTotals);
+      document.getElementById('kpi-receivables').textContent = formatSalesCurrencyBreakdown(salesTotals, 'receivables');
       document.getElementById('kpi-debtors-count').textContent = `${f.debtorsCount} مشترٍ عليه متبقي`;
 
       const cashEl = document.getElementById('kpi-cashbox');
-      cashEl.textContent = formatMoney(f.cashbox);
-      cashEl.className = `text-lg sm:text-xl font-black mt-1 tabular-nums ${f.cashbox >= 0 ? 'text-emerald-300' : 'text-rose-400'}`;
-      document.getElementById('kpi-capital-note').textContent = `رأس المال المضاف: ${formatMoney(f.totalCapital)}`;
+      const journalCashUSD = WS.box('USD'), journalCashSYP = WS.box('SYP');
+      cashEl.textContent = WS.f(journalCashUSD, 'USD') + ' · ' + WS.f(journalCashSYP, 'SYP');
+      cashEl.className = 'text-sm sm:text-base font-black mt-1 tabular-nums ' + (journalCashUSD < 0 || journalCashSYP < 0 ? 'text-rose-400' : 'text-emerald-300');
+      document.getElementById('kpi-capital-note').textContent = 'صافي الحركات المسجلة في دفتر اليومية؛ الرصيد التأسيسي يظهر في التقرير اليومي.';
 
       document.getElementById('badge-purchases-count').textContent = state.purchases.length;
       document.getElementById('badge-sales-count').textContent = state.units.filter(u => u.sale).length;
@@ -4710,7 +4742,7 @@
         const invoiceTotal = invoiceRows.reduce((n,p) => n + Math.max(0,Number(p.total)||0),0);
         const invoiceOutstanding = invoiceRows.reduce((n,p) => n + Math.max(0,(Number(p.total)||0)-(Number(p.paid)||0)),0);
         const currentSupplierDebt = (state.purchases || []).reduce((n,p) => n + Math.max(0,(Number(p.total)||0)-(Number(p.paid)||0)),0);
-        const buyerReceivables = computeFinancials().totalReceivables;
+        const buyerReceivables = formatSalesCurrencyBreakdown(getSalesCurrencyTotals(), 'receivables');
         const finDaily = {};
         finRows.forEach(x => { const d=x.date||'بدون تاريخ'; const a=finDaily[d]||(finDaily[d]={in:0,out:0,count:0}); a[x.type==='in'?'in':'out']+=Math.max(0,Number(x.amount)||0); a.count++; });
         const finDailyHtml = Object.keys(finDaily).sort((a,b)=>b.localeCompare(a)).map(d => { const a=finDaily[d]; return '<tr class="border-b border-slate-800"><td class="p-2">'+escapeHTML(d)+'</td><td class="p-2 text-center">'+a.count+'</td><td class="p-2 text-emerald-300">'+formatMoney(a.in)+'</td><td class="p-2 text-rose-300">'+formatMoney(a.out)+'</td><td class="p-2 font-black">'+formatMoney(a.in-a.out)+'</td></tr>'; }).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-500">لا توجد حركات نقدية ضمن الفترة</td></tr>';
@@ -4727,7 +4759,7 @@
               <div class="rounded-xl bg-slate-900 p-3"><div class="text-[10px] text-slate-400">صافي الحركة النقدية</div><strong class="block mt-1">${formatMoney(finTotals.in-finTotals.out)}</strong></div>
               <div class="rounded-xl bg-slate-900 p-3"><div class="text-[10px] text-slate-400">فواتير سُجلت خلال الفترة</div><strong class="block text-amber-300 mt-1">${formatMoney(invoiceTotal)}</strong></div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div class="rounded-xl bg-slate-900/70 p-3"><h3 class="text-xs font-black text-amber-300 mb-2">أرصدة الذمم الحالية</h3><div class="flex justify-between text-xs py-1"><span>متبقي للموردين — كل الفواتير</span><strong class="text-rose-300">${formatMoney(currentSupplierDebt)}</strong></div><div class="flex justify-between text-xs py-1"><span>متبقي على المشترين</span><strong class="text-amber-300">${formatMoney(buyerReceivables)}</strong></div><p class="text-[10px] text-slate-500 mt-2">هذه أرصدة حالية وليست حركة الفترة.</p></div><div class="rounded-xl bg-slate-900/70 p-3"><h3 class="text-xs font-black text-amber-300 mb-2">المصروف النقدي حسب التصنيف</h3>${finCategoryHtml}</div></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div class="rounded-xl bg-slate-900/70 p-3"><h3 class="text-xs font-black text-amber-300 mb-2">أرصدة الذمم الحالية</h3><div class="flex justify-between text-xs py-1"><span>متبقي للموردين — كل الفواتير</span><strong class="text-rose-300">${formatMoney(currentSupplierDebt)}</strong></div><div class="flex justify-between text-xs py-1"><span>متبقي على المشترين حسب عملة العقود</span><strong class="text-amber-300">${buyerReceivables}</strong></div><p class="text-[10px] text-slate-500 mt-2">هذه أرصدة حالية وليست حركة الفترة.</p></div><div class="rounded-xl bg-slate-900/70 p-3"><h3 class="text-xs font-black text-amber-300 mb-2">المصروف النقدي حسب التصنيف</h3>${finCategoryHtml}</div></div>
             <div><h3 class="text-xs font-black text-amber-300 mb-2">الحركة النقدية حسب اليوم</h3><div class="overflow-x-auto"><table class="w-full text-right text-[11px]"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2">التاريخ</th><th class="p-2">الحركات</th><th class="p-2">قبض</th><th class="p-2">صرف</th><th class="p-2">الصافي</th></tr></thead><tbody>${finDailyHtml}</tbody></table></div></div>
             <p class="text-[10px] text-slate-500">تنبيه محاسبي: قيمة الفواتير المسجلة تُعرض مستقلة عن القبض والصرف. الدفعات الظاهرة في الصندوق لا تُضاف مرة ثانية إلى المصروفات. حسابات الورشات بعملاتها المنفصلة غير داخلة في هذا التقرير.</p>
           </section>`;
@@ -4778,12 +4810,12 @@
         const invoices = (state.purchases||[]).filter(p=>(!from||(p.date||'')>=from)&&(!to||(p.date||'')<=to));
         const invoiceTotal = invoices.reduce((n,p)=>n+(Number(p.total)||0),0);
         const supplierDebt = (state.purchases||[]).reduce((n,p)=>n+Math.max(0,(Number(p.total)||0)-(Number(p.paid)||0)),0);
-        const receivables = computeFinancials().totalReceivables;
+        const receivables = formatSalesCurrencyBreakdown(getSalesCurrencyTotals(), 'receivables');
         const daily={}; period.forEach(x=>{const d=x.date||'بدون تاريخ';const a=daily[d]||(daily[d]={in:0,out:0,count:0});a[x.type==='in'?'in':'out']+=Math.max(0,Number(x.amount)||0);a.count++;});
         const dailyRows=Object.keys(daily).sort().map(d=>{const a=daily[d];return '<tr><td>'+escapeHTML(d)+'</td><td>'+a.count+'</td><td>'+formatMoney(a.in)+'</td><td>'+formatMoney(a.out)+'</td><td>'+formatMoney(a.in-a.out)+'</td></tr>';}).join('');
         const movementRows=period.map(x=>'<tr><td>'+escapeHTML(x.date||'')+'</td><td>'+escapeHTML(x.description||x.category||'حركة')+'</td><td>'+escapeHTML(x.category||'')+'</td><td>'+(x.type==='in'?'قبض':'صرف')+'</td><td>'+formatMoney(x.amount)+'</td></tr>').join('');
         const w=window.open('','_blank','width=1050,height=800'); if(!w) return showToast('يرجى السماح بفتح نافذة التقرير للطباعة.','warn');
-        w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>التقرير المالي اليومي</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:24px;line-height:1.6}h1,h2{color:#172b46}.meta{border-bottom:2px solid #d5a34d;padding-bottom:10px;color:#64748b}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.card{border:1px solid #cbd5e1;padding:10px;border-radius:8px;min-width:160px}table{width:100%;border-collapse:collapse;margin:12px 0 22px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;font-size:12px}th{background:#f1f5f9}@media print{body{margin:12mm}}</style><body><h1>التقرير المالي اليومي والشامل</h1><div class="meta">${escapeHTML(state.settings.officeName||'مكتب البراء للمقاولات')} — ${escapeHTML(state.settings.projectName||'المشروع')}<br>الفترة: ${escapeHTML(from||'من بداية السجل')} إلى ${escapeHTML(to||'حتى آخر حركة')} — العملة: ${escapeHTML(state.settings.currency||'')}</div><div class="cards"><div class="card">المقبوض النقدي<strong><br>${formatMoney(t.in)}</strong></div><div class="card">المصروف النقدي<strong><br>${formatMoney(t.out)}</strong></div><div class="card">صافي الحركة<strong><br>${formatMoney(t.in-t.out)}</strong></div><div class="card">فواتير الفترة<strong><br>${formatMoney(invoiceTotal)}</strong></div><div class="card">ذمم الموردين الحالية<strong><br>${formatMoney(supplierDebt)}</strong></div><div class="card">ذمم المشترين الحالية<strong><br>${formatMoney(receivables)}</strong></div></div><p>قيمة الفواتير مستقلة عن التدفق النقدي. الدفعات لا تُجمع مرة ثانية مع الفواتير. أرصدة الذمم الحالية ليست حركات الفترة.</p><h2>ملخص يومي</h2><table><thead><tr><th>التاريخ</th><th>الحركات</th><th>قبض</th><th>صرف</th><th>الصافي</th></tr></thead><tbody>${dailyRows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><h2>تفاصيل الحركات النقدية</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>النوع</th><th>المبلغ</th></tr></thead><tbody>${movementRows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
+        w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>التقرير المالي اليومي</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:24px;line-height:1.6}h1,h2{color:#172b46}.meta{border-bottom:2px solid #d5a34d;padding-bottom:10px;color:#64748b}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.card{border:1px solid #cbd5e1;padding:10px;border-radius:8px;min-width:160px}table{width:100%;border-collapse:collapse;margin:12px 0 22px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;font-size:12px}th{background:#f1f5f9}@media print{body{margin:12mm}}</style><body><h1>التقرير المالي اليومي والشامل</h1><div class="meta">${escapeHTML(state.settings.officeName||'مكتب البراء للمقاولات')} — ${escapeHTML(state.settings.projectName||'المشروع')}<br>الفترة: ${escapeHTML(from||'من بداية السجل')} إلى ${escapeHTML(to||'حتى آخر حركة')} — العملة: ${escapeHTML(state.settings.currency||'')}</div><div class="cards"><div class="card">المقبوض النقدي<strong><br>${formatMoney(t.in)}</strong></div><div class="card">المصروف النقدي<strong><br>${formatMoney(t.out)}</strong></div><div class="card">صافي الحركة<strong><br>${formatMoney(t.in-t.out)}</strong></div><div class="card">فواتير الفترة<strong><br>${formatMoney(invoiceTotal)}</strong></div><div class="card">ذمم الموردين الحالية<strong><br>${formatMoney(supplierDebt)}</strong></div><div class="card">ذمم المشترين الحالية<strong><br>${receivables}</strong></div></div><p>قيمة الفواتير مستقلة عن التدفق النقدي. الدفعات لا تُجمع مرة ثانية مع الفواتير. أرصدة الذمم الحالية ليست حركات الفترة.</p><h2>ملخص يومي</h2><table><thead><tr><th>التاريخ</th><th>الحركات</th><th>قبض</th><th>صرف</th><th>الصافي</th></tr></thead><tbody>${dailyRows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><h2>تفاصيل الحركات النقدية</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>النوع</th><th>المبلغ</th></tr></thead><tbody>${movementRows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
         applyArabicPrintDefaults(w); w.document.close();
       }
       return {add,render,addManual,remove,clearFilters,printStatement,printFinancialReport};
@@ -4877,8 +4909,8 @@
         });
         const financials = computeFinancials();
         if (Number(financials.supplierDebt) > 0) add('warning','مستحقات موردين',`يوجد رصيد مستحق للموردين بقيمة ${formatMoney(financials.supplierDebt)}.`,'purchases','🧾');
-        const receivables = (state.units || []).reduce((sum,u)=>sum+(u.sale ? Math.max(0,(Number(u.sale.price)||0)-getUnitPaid(u)) : 0),0);
-        if (receivables > 0) add('info','ذمم مشترين',`يوجد مبالغ متبقية على المشترين بقيمة ${formatMoney(receivables)}.`,'sales','👥');
+        const receivables = formatSalesCurrencyBreakdown(getSalesCurrencyTotals(), 'receivables');
+        if (receivables !== '—') add('info','ذمم مشترين',`المبالغ المتبقية على المشترين حسب عملة العقود: ${receivables}.`,'sales','👥');
         return list;
       };
       function render() {
