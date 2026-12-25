@@ -392,6 +392,7 @@
   <!-- الشريط العلوي للمكتب -->
   <header id="app-header" class="no-print sticky top-0 z-40 glass-panel border-b border-slate-700/70 shadow-xl">
     <button onclick="openModal('modal-about')" title="حول التطبيق" aria-label="حول التطبيق" class="sm:hidden absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-800/90 border border-slate-600 text-slate-200 text-sm flex items-center justify-center active:bg-slate-700">ℹ️</button>
+    <button type="button" onclick="PJ.open()" title="التنقل بين اللوحة العامة والمشاريع" aria-label="التنقل بين اللوحة العامة والمشاريع" class="sm:hidden absolute top-2 left-12 z-10 w-8 h-8 rounded-full bg-amber-500 border border-amber-300 text-slate-950 text-sm font-black flex items-center justify-center shadow active:scale-95">⌂</button>
     <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- الهوية والشعار -->
       <div class="flex items-center gap-3">
@@ -1750,7 +1751,7 @@
       const headerTitle = document.querySelector('#header-office-name > span:first-child');
       if (headerTitle) headerTitle.textContent = 'مكتب البراء للمقاولات';
       const projectBadge = document.getElementById('header-project-badge');
-      if (projectBadge) projectBadge.textContent = '';
+      if (projectBadge) { projectBadge.textContent = generalView ? 'اللوحة العامة · كل المشاريع' : (state.settings.projectName || projIndex.list.find(p => p.id === projIndex.active)?.name || 'المشروع الحالي'); projectBadge.style.display = ''; }
 
       const f = computeFinancials();
       document.getElementById('kpi-expenses').textContent = formatMoney(f.totalExpenses);
