@@ -1614,7 +1614,7 @@
     const projKey = id => id === 'p1' ? STORAGE_KEY : STORAGE_KEY + '__' + id;
     let generalView = false; /* true = عرض «اللوحة العامة» لكل المحاضر بدل محضر واحد */
 
-    /* ===== فواصل الآلاف أثناء كتابة المبالغ ===== */
+    /* ===== فواصل الآلاف أثناء كتابة المبالغ؛ العرض منسق والقيمة المخزنة رقمية ===== */
     function mnyUnf(x) {
       return String(x == null ? '' : x)
         .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
