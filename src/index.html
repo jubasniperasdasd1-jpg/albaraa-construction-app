@@ -5448,7 +5448,10 @@
       async function print() {
         const root = g('reports-root');
         if (!root) { showToast('تعذر العثور على محتوى التقرير.', 'error'); return; }
-        if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+        const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+          window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
+          typeof window.AlBaraaPrint.printHtml === 'function');
+        if (!nativePrint && (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF)) {
           showToast('مكوّن إنشاء PDF غير جاهز. أعد فتح التطبيق وحاول مجدداً.', 'error');
           return;
         }
@@ -5563,6 +5566,36 @@
 
         let canvas = null;
         try {
+          if (nativePrint) {
+            // Android's native WebView print engine keeps Arabic shaping and bidi text as selectable text.
+            host.style.cssText = 'display:block!important;position:static!important;left:auto!important;top:auto!important;width:100%!important;max-width:none!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#172033!important;box-sizing:border-box!important;z-index:auto!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;direction:rtl!important;unicode-bidi:plaintext!important;text-align:right!important;letter-spacing:normal!important;line-height:1.7!important;font-family:Cairo,Tahoma,Arial,sans-serif!important;';
+            const inheritedStyles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"],style'))
+              .map(node => node.outerHTML).join('\\n');
+            const nativePrintStyles = `<style>
+              @page { margin: 10mm; }
+              html,body { direction:rtl!important;text-align:right!important;margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;font-family:Cairo,Tahoma,Arial,sans-serif!important;line-height:1.65!important; }
+              body,body * { letter-spacing:normal!important;font-kerning:normal!important;font-variant-ligatures:contextual!important; }
+              #reports-pdf-capture-host { width:100%!important;max-width:100%!important;overflow:visible!important; }
+              #reports-pdf-capture-host .glass-panel,#reports-pdf-capture-host details { break-inside:avoid-page;page-break-inside:avoid; }
+              #reports-pdf-capture-host table { width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl!important; }
+              #reports-pdf-capture-host thead { display:table-header-group; }
+              #reports-pdf-capture-host tr { break-inside:avoid;page-break-inside:avoid; }
+              #reports-pdf-capture-host th,#reports-pdf-capture-host td { border:1px solid #cbd5e1!important;padding:5px 3px!important;text-align:right!important;vertical-align:middle!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;color:#172033!important;background:#fff!important; }
+              #reports-pdf-capture-host th { background:#f1f5f9!important;font-weight:800!important; }
+              #reports-pdf-capture-host .overflow-x-auto { overflow:visible!important;max-width:100%!important; }
+              #reports-pdf-capture-host [dir="ltr"],#reports-pdf-capture-host bdi[dir="ltr"] { direction:ltr!important;unicode-bidi:isolate!important; }
+              #reports-pdf-capture-host img { max-width:100%!important;height:auto!important; }
+            </style>`;
+            const printDocument = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="file:///android_asset/public/">' +
+              inheritedStyles + nativePrintStyles + '</head><body>' + host.outerHTML + '</body></html>';
+            await window.AlBaraaPrint.printHtml({
+              html: printDocument,
+              paperSize: paper.toUpperCase(),
+              jobName: 'تقرير مكتب البراء'
+            });
+            showToast('تم فتح الطباعة الأصلية في Android. يمكنك اختيار «حفظ كملف PDF».', 'success');
+            return;
+          }
           showToast('جارٍ تجهيز التقرير بتنسيق مناسب للطباعة…', 'info');
           if (document.fonts && document.fonts.ready) {
             await document.fonts.ready;
@@ -6228,7 +6261,8 @@
   </script>
   <script src="vendor/supabase.js"></script>
   <script src="cloud-sync.js"></script>
-<script src="biometric-auth.js"></script>
+<script src="biometric-auth.js">
+  <script src="print-runtime.js"></script></script>
 <script src="update-runtime.js"></script>
 <script src="update-check.js"></script>
 <script>
