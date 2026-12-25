@@ -684,8 +684,6 @@
     }
 
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -5514,11 +5512,6 @@
         const nativePrint = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
           window.Capacitor.isNativePlatform() && window.AlBaraaPrint &&
           typeof window.AlBaraaPrint.printHtml === 'function');
-        if (!nativePrint && (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF)) {
-          showToast('مكوّن إنشاء PDF غير جاهز. أعد فتح التطبيق وحاول مجدداً.', 'error');
-          return;
-        }
-
         const paper = g('reports-paper-size')?.value === 'A5' ? 'a5' : 'a4';
         const page = paper === 'a5' ? { w: 148, h: 210, px: 559 } : { w: 210, h: 297, px: 794 };
         const margin = 7;
@@ -5553,7 +5546,7 @@
         host.id = 'reports-pdf-capture-host';
         host.lang = 'ar';
         host.dir = 'rtl';
-        // تبقى نسخة الالتقاط شفافة على الشاشة؛ تظهر فقط داخل نسخة DOM التي يرسمها html2canvas.
+        // تُجهّز نسخة HTML مستقلة للطباعة دون تحويل النص إلى صورة.
         host.style.cssText = "position:fixed;left:0;top:0;width:"+page.px+"px;max-width:none;min-height:100px;padding:28px;background:#fff;color:#172033;box-sizing:border-box;z-index:-1;opacity:0;pointer-events:none;direction:rtl;unicode-bidi:plaintext;text-align:right;letter-spacing:normal;line-height:1.7;font-family:'Cairo','Tajawal',Tahoma,Arial,sans-serif;";
         const style = document.createElement('style');
         style.textContent = `
@@ -6253,7 +6246,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="cloud-sync.js"></script>
 <script src="biometric-auth.js">
-  <script src="print-runtime.js"></script></script>
+  <script src="print-runtime.js"></script>
 <script src="update-runtime.js"></script>
 <script src="update-check.js"></script>
 <script>
