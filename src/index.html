@@ -5278,11 +5278,17 @@
 
         // نطبع نسخة مستقلة من واجهة التقرير، ولا نغيّر عناصر الشاشة أو بياناتها.
         const source = root.cloneNode(true);
+        // أبقِ التقرير اليومي في PDF، وحوّل حقول أرصدته إلى قيم ثابتة بدل حذف البطاقة كاملة.
         source.querySelectorAll('.glass-panel').forEach(panel => {
-          if (panel.querySelector('input,select,textarea,button')) panel.remove();
+          if (panel.querySelector('#reports-from, #reports-to')) panel.remove();
         });
         source.querySelectorAll('label').forEach(label => {
-          if (label.querySelector('input,select,textarea')) label.remove();
+          const field = label.querySelector('input[type="date"],input[type="number"]');
+          if (field) {
+            const caption = (label.firstChild && label.firstChild.textContent || '').trim();
+            const value = field.value || 'غير محدد';
+            label.innerHTML = '<span class="block text-xs text-slate-500">' + escapeHTML(caption) + '</span><b class="block mt-1">' + escapeHTML(value) + '</b>';
+          } else if (label.querySelector('input,select,textarea')) label.remove();
         });
         source.querySelectorAll('button,input,select,textarea,script,iframe').forEach(control => control.remove());
         source.querySelectorAll('details').forEach(detail => { detail.open = true; });
