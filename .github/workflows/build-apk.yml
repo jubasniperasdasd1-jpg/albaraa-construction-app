@@ -157,7 +157,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text(encoding="utf-8")
           if "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
-              xml = re.sub(r'(<application\\b)', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n\\n\\1', xml, count=1)
+              xml = re.sub(r'(<application\b)', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n\1', xml, count=1)
           provider = '''        <provider
                       android:name="androidx.core.content.FileProvider"
                       android:authorities="${applicationId}.fileprovider"
@@ -186,10 +186,10 @@ jobs:
           main_text = main.read_text(encoding="utf-8")
           if "registerPlugin(ApkInstallerPlugin.class)" not in main_text:
               if "import android.os.Bundle;" not in main_text:
-                  main_text = main_text.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\\nimport com.getcapacitor.BridgeActivity;")
+                  main_text = main_text.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;")
               main_text = re.sub(
-                  r'public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}',
-                  'public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        registerPlugin(ApkInstallerPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }\\n}',
+                  r'public class MainActivity extends BridgeActivity\s*\\{\s*\\}',
+                  'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(ApkInstallerPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}',
                   main_text,
                   count=1
               )
