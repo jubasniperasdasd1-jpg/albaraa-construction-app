@@ -2765,12 +2765,12 @@
         </div>`;
     }
 
-    function printSupplierAccountEncoded(value) {
-      try { printSupplierAccount(decodeURIComponent(value)); }
+    async function printSupplierAccountEncoded(value) {
+      try { await printSupplierAccount(decodeURIComponent(value)); }
       catch (err) { console.error('Supplier statement print failed:', err); showToast('تعذر تجهيز كشف المورد للطباعة.', 'error'); }
     }
 
-    function printSupplierAccount(supplier) {
+    async function printSupplierAccount(supplier) {
       const group = getSupplierLedgerRows().find(g => g.supplier === supplier);
       if (!group) return;
 
@@ -2818,17 +2818,9 @@
         ? '<p style="margin-top:10px;font-size:12px;color:#475569">مدفوع سابقاً دون تاريخ تفصيلي: <b>' + formatMoney(legacyPaid) + '</b>. لم يُوزّع على أيام غير موثقة.</p>'
         : '';
 
-      const win = window.open('', '_blank', 'width=900,height=700');
-      if (!win) {
-        showToast('تعذر تجهيز نافذة الطباعة.', 'error');
-        return;
-      }
-      win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب المورد</title>' +
-        '<style>body{font-family:Cairo,Tahoma,Arial,sans-serif;padding:24px;color:#111;direction:rtl;text-align:right;line-height:1.7}' +
-        'h2{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed}' +
-        'th,td{border:1px solid #ddd;padding:8px;text-align:right;font-size:12px;overflow-wrap:anywhere;white-space:normal}' +
-        'th{background:#eee}.sum{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px;font-weight:bold}' +
-        '@media print{body{margin:12mm}}</style></head><body>' +
+      const area = document.getElementById('print-area');
+      if (!area) return showToast('تعذر تجهيز مساحة الطباعة.', 'error');
+      area.innerHTML = '<main dir="rtl" style="font-family:Cairo,Tahoma,Arial,sans-serif;color:#172033;line-height:1.7">' +
         '<h2>كشف حساب المورد: ' + escapeHTML(supplier) + '</h2><p>تاريخ الطباعة: ' + todayISO() + '</p>' +
         '<div class="sum"><span>إجمالي الفواتير: ' + formatMoney(group.total) + '</span>' +
         '<span>المدفوع: ' + formatMoney(group.paid) + '</span><span>المتبقي: ' + formatMoney(group.remaining) + '</span></div>' +
@@ -2836,10 +2828,9 @@
         '<h2 style="margin-top:24px">ملخص دفعات المورد حسب التاريخ</h2>' +
         '<table><thead><tr><th>التاريخ</th><th>عدد الدفعات</th><th>إجمالي الدفعات</th></tr></thead><tbody>' +
         (dailyRows || '<tr><td colspan="3">لا توجد دفعات تفصيلية مؤرخة</td></tr>') + '</tbody></table>' +
-        legacyNote + '</body></html>');
-      applyArabicPrintDefaults(win);
-      win.onload = () => { try { win.print(); } catch (err) { showToast('تعذرت طباعة كشف المورد.','error'); } };
-      win.document.close();
+        legacyNote + '</main>';
+      showToast('جارٍ تجهيز كشف المورد للطباعة...', 'info');
+      await exportPrintAreaToPDF('كشف_حساب_المورد_' + String(supplier).replace(/[\\/:*?"<>|\\s]+/g, '_') + '_' + todayISO() + '.pdf');
     }
 
     function renderPurchasesTable() {
@@ -5643,6 +5634,7 @@
       }
       function reset() { from=''; to=''; render(); }
       async function printDaily() {
+        showToast('جارٍ تجهيز الحركة اليومية للطباعة...', 'info');
         const input = g('reports-daily-date');
         if (input && /^\\d{4}-\\d{2}-\\d{2}$/.test(input.value || '')) dailyDate = input.value;
         const holder = document.createElement('div');
@@ -6360,7 +6352,8 @@
             '</select></label><p class="text-[11px] text-slate-500">اضغط رمز الطابعة لإنشاء PDF مباشرة. لن يتم عرض صفحات الكشف داخل القسم.</p></div>');
           if (pid && g('hs-p')) g('hs-p').value = pid;
         },
-        printStmt() {
+        async printStmt() {
+          showToast('جارٍ تجهيز كشف الورشة للطباعة...', 'info');
           const p = G.workshops.find(x => x.id === (g('hs-p') && g('hs-p').value));
           if (!p) return showToast('اختر الورشة أولاً.', 'warn');
           const scope = (g('hs-s') && g('hs-s').value) || 'all';
