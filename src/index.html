@@ -3798,7 +3798,7 @@
         try {
           showToast('جارٍ تجهيز كشف الحساب للطباعة...', 'info');
           const inheritedStyles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"],style'))
-            .map(node => node.outerHTML).join('\\n');
+            .map(node => node.outerHTML).join('\n');
           const printStyles = `<style>
             @page { size:A4 portrait; margin:12mm; }
             html,body { direction:rtl!important;text-align:right!important;margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;font-family:Cairo,Tajawal,Tahoma,Arial,sans-serif!important;line-height:1.7!important; }
@@ -3843,7 +3843,7 @@
           const clone = node.cloneNode(true);
           if (clone.tagName === 'LINK') clone.href = node.href;
           return clone.outerHTML;
-        }).join('\\n');
+        }).join('\n');
       const printHtml = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
         escapeHTML(String(filename || 'كشف حساب').replace(/\\.pdf$/i,'')) +
         '</title>' + inheritedStyles + '<style>@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important;color:#172033!important}#albaraa-statement-print{width:100%;max-width:100%;direction:rtl;text-align:right}#albaraa-statement-print table{width:100%;max-width:100%;min-width:0;table-layout:fixed;border-collapse:collapse}#albaraa-statement-print th,#albaraa-statement-print td{white-space:normal;overflow-wrap:anywhere;word-break:normal;border:1px solid #cbd5e1;padding:6px 5px;text-align:right}</style></head><body><main id="albaraa-statement-print">' +
@@ -5773,7 +5773,7 @@
             // Android's native WebView print engine keeps Arabic shaping and bidi text as selectable text.
             host.style.cssText = 'display:block!important;position:static!important;left:auto!important;top:auto!important;width:100%!important;max-width:none!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#172033!important;box-sizing:border-box!important;z-index:auto!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;direction:rtl!important;unicode-bidi:plaintext!important;text-align:right!important;letter-spacing:normal!important;line-height:1.7!important;font-family:Cairo,Tahoma,Arial,sans-serif!important;';
             const inheritedStyles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"],style'))
-              .map(node => node.outerHTML).join('\\n');
+              .map(node => node.outerHTML).join('\n');
             const nativePrintStyles = `<style>
               @page { margin: 10mm; }
               html,body { direction:rtl!important;text-align:right!important;margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;font-family:Cairo,Tahoma,Arial,sans-serif!important;line-height:1.65!important; }
@@ -5809,7 +5809,7 @@
               const clone = node.cloneNode(true);
               if (clone.tagName === 'LINK') clone.href = node.href;
               return clone.outerHTML;
-            }).join('\\n');
+            }).join('\n');
           const pageStyles = '<style>@page{size:'+paper.toUpperCase()+' portrait;margin:10mm}html,body{direction:rtl!important;text-align:right!important;background:#fff!important;color:#172033!important;font-family:Cairo,Tajawal,Tahoma,Arial,sans-serif!important}#reports-pdf-capture-host{width:100%!important;max-width:100%!important;opacity:1!important;visibility:visible!important;position:static!important}#reports-pdf-capture-host table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl!important}#reports-pdf-capture-host th,#reports-pdf-capture-host td{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;text-align:right!important;border:1px solid #cbd5e1!important;padding:5px 3px!important;color:#172033!important;background:#fff!important}#reports-pdf-capture-host tr{break-inside:avoid!important;page-break-inside:avoid!important}#reports-pdf-capture-host thead{display:table-header-group!important}#reports-pdf-capture-host .overflow-x-auto{overflow:visible!important;max-width:100%!important}</style>';
           const browserDocument = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير مكتب البراء</title>' +
             browserStyles + pageStyles + '</head><body>' + host.outerHTML + '</body></html>';
