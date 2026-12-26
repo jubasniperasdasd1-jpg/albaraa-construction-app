@@ -1917,7 +1917,7 @@
 
     function getUnitPaid(unit) {
       if (!unit || !unit.sale || !Array.isArray(unit.sale.payments)) return 0;
-      return unit.sale.payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+      return unit.sale.payments.reduce((acc, p) => p && !p.void ? acc + (Number(p.amount) || 0) : acc, 0);
     }
 
     function getUnitRemaining(unit) {
@@ -2710,7 +2710,6 @@
       if (!p || amt <= 0) return;
       const remaining = Math.max(0, (Number(p.total) || 0) - (Number(p.paid) || 0));
       if (amt > remaining + 0.001) { showToast('المبلغ أكبر من المتبقي على الفاتورة.', 'error'); return; }
-      p.paid = Math.min(Number(p.total) || 0, (Number(p.paid) || 0) + amt);
       if (!Array.isArray(p.payments)) p.payments = [];
       const payment = {
         id: genId('pay'),
@@ -2719,7 +2718,12 @@
         note: document.getElementById('sup-pay-note').value.trim()
       };
       const cashTx = CASH.add({date:payment.date,type:'out',category:'سداد مورد',description:`سداد فاتورة ${p.itemName || ''} — ${p.supplier || 'مورد'}`,amount:amt,note:payment.note,source:'supplier',sourceId:payment.id});
-      if (cashTx) payment.cashTransactionId = cashTx.id;
+      if (!cashTx) {
+        showToast('تعذّر تسجيل حركة الصندوق؛ لم تُعدّل الفاتورة ولم تُسجّل الدفعة.', 'error');
+        return;
+      }
+      payment.cashTransactionId = cashTx.id;
+      p.paid = Math.min(Number(p.total) || 0, (Number(p.paid) || 0) + amt);
       p.payments.push(payment);
       saveState();
       closeModal('modal-pay-supplier');
@@ -3288,13 +3292,14 @@
               ` : `
                 <div class="space-y-1.5 max-h-[190px] overflow-y-auto pl-1">
                   ${u.sale.payments.map((pay, idx) => `
-                    <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div class="bg-slate-950/75 border ${pay.void ? 'border-rose-900/60 opacity-70' : 'border-slate-800'} rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
                       <div>
-                        <span class="font-extrabold text-emerald-400 tabular-nums">${formatMoney(pay.amount)}</span>
+                        <span class="font-extrabold ${pay.void ? 'text-slate-400 line-through' : 'text-emerald-400'} tabular-nums">${formatMoney(pay.amount)}</span>
                         <span class="text-slate-400 mr-2">${escapeHTML(pay.date)}</span>
                         ${pay.note ? `<div class="text-[11px] text-slate-400">${escapeHTML(pay.note)}</div>` : ''}
+                        ${pay.void ? `<div class="text-rose-300 mt-1">ملغاة: ${escapeHTML(pay.reason || 'تم إلغاء سند القبض')}</div>` : ''}
                       </div>
-                      <button onclick="deleteBuyerPayment('${u.id}', '${pay.id}')" title="حذف الدفعة" class="text-rose-400 hover:text-rose-300 p-1">🗑️</button>
+                      ${pay.void ? '<span class="text-rose-300 font-bold">ملغاة</span>' : `<button onclick="deleteBuyerPayment('${u.id}', '${pay.id}')" title="حذف الدفعة" class="text-rose-400 hover:text-rose-300 p-1">🗑️</button>`}
                     </div>
                   `).join('')}
                 </div>
@@ -3447,6 +3452,10 @@
     function confirmCancelUnitSale(unitId) {
       const u = state.units.find(x => x.id === unitId);
       if (!u || !u.sale) return;
+      if (getUnitPaid(u) > 0.000001) {
+        showToast('لا يمكن إلغاء عقد عليه مبالغ مقبوضة قبل تسويتها؛ الحفاظ على ارتباط الدفعات بالصندوق والمشتري أهم من حذف العقد.', 'warn');
+        return;
+      }
       openConfirmModal(
         'إلغاء عقد البيع؟',
         `سيتم إلغاء بيع «${u.name}» للسيد «${u.sale.buyer}» وحذف سجل دفعاتها وإعادتها كوحدة متاحة للبيع.`,
@@ -5422,6 +5431,13 @@
           const first = arr.find(i => i.id === voiding.id);
           const hit = first ? (voiding.k === 'pay' && first.grp ? arr.filter(i => i.grp === first.grp) : [first]) : [];
           hit.forEach(x => { x.void = true; x.reason = r; x.voidAt = new Date().toISOString(); });
+          if (voiding.k === 'cash' && first && first.kind === 'in' && first.unitId) {
+            const unit = state.units.find(u => u.id === first.unitId);
+            const linkedPayments = unit && unit.sale && Array.isArray(unit.sale.payments)
+              ? unit.sale.payments.filter(p => p.cashTransactionId === first.id)
+              : [];
+            linkedPayments.forEach(payment => { payment.void = true; payment.reason = r; payment.voidAt = new Date().toISOString(); });
+          }
           voiding = null; done('تم الإلغاء', 'إلغاء سجل — السبب: ' + r);
         },
       };
