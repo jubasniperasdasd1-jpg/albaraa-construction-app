@@ -88,6 +88,15 @@ assert.ok(projectSummaryCode.includes("saleTotalText('contracts')"), 'Project PD
 assert.ok(projectSummaryCode.includes('const recentPurchases = [...state.purchases].sort'), 'Project PDF must sort purchases by date.');
 assert.ok(projectSummaryCode.includes('recentPurchases.map(p =>'), 'Project PDF must render the sorted latest purchases.');
 
+const projectManagementStart = html.indexOf('const PR = (() => {');
+const projectManagementEnd = html.indexOf('const REPORTS = (() => {', projectManagementStart);
+assert.ok(projectManagementStart >= 0 && projectManagementEnd > projectManagementStart, 'Project management module boundaries are missing.');
+const projectManagementCode = html.slice(projectManagementStart, projectManagementEnd);
+assert.ok(projectManagementCode.includes('const stageTracker = generalView ?'), 'Project stage tracking must be limited to a selected project, not the general overview.');
+assert.ok(projectManagementCode.includes('id="dashboard-stages-list"') && projectManagementCode.includes('id="dash-overall-pct"') && projectManagementCode.includes('id="dash-overall-bar"'), 'Project management must render the stage progress controls and overall progress.');
+assert.ok(projectManagementCode.includes('id="dash-material-breakdown"') && projectManagementCode.includes('id="dash-recent-activity"') && projectManagementCode.includes('renderDashboard();'), 'Restored stage tracking must provide all dashboard targets before rendering.');
+assert.ok(!html.includes('if (!document.getElementById(\'dashboard-stages-list\')) return; /* قسم الملخص والمراحل محذوف */'), 'The obsolete removed-dashboard guard must not return.');
+
 const hmStart = html.indexOf('const HM = (() => {');
 const hmEnd = html.indexOf('function renderAll()', hmStart);
 assert.ok(hmStart >= 0 && hmEnd > hmStart, 'Home dashboard module boundaries are missing.');
