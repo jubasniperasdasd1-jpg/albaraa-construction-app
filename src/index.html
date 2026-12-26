@@ -6205,11 +6205,13 @@
       }
       function partyStatement(partyId, currency) {
         const result=[];let balance=0;
-        entries().filter(e=>!e.void&&(!currency||e.currency===currency)).forEach(e=>e.lines.filter(l=>l.partyId===String(partyId)).forEach(l=>{
+        const orderedEntries=entries().filter(e=>!e.void&&(!currency||e.currency===currency)).slice()
+          .sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(Number(a.createdAt)||0)-(Number(b.createdAt)||0)||String(a.id||'').localeCompare(String(b.id||'')));
+        orderedEntries.forEach(e=>e.lines.filter(l=>l.partyId===String(partyId)).forEach(l=>{
           const debit=round(l.debit),credit=round(l.credit);balance=round(balance+credit-debit);
           result.push({entryId:e.id,date:e.date,description:e.description,memo:l.memo,account:l.account,projectId:l.projectId,minuteId:l.minuteId,minuteName:l.minuteName,debit,credit,balance,currency:e.currency});
         }));
-        return result.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+        return result;
       }
       function projectCosts(projectId, minuteId, currency) {
         return round(entries().filter(e=>!e.void&&(!currency||e.currency===currency)).reduce((sum,e)=>sum+e.lines.filter(l=>l.account===accounts.projectCost&&(!projectId||l.projectId===String(projectId))&&(!minuteId||l.minuteId===String(minuteId))).reduce((n,l)=>n+l.debit-l.credit,0),0));
