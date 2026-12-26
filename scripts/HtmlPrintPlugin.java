@@ -23,6 +23,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(name = "HtmlPrint")
 public class HtmlPrintPlugin extends Plugin {
@@ -121,7 +122,7 @@ public class HtmlPrintPlugin extends Plugin {
 
         final String preparedHtml = prepareArabicPrintHtml(html);
         getActivity().runOnUiThread(() -> {
-            final WebView printView = new WebView(getContext());
+            final WebView printView = new WebView(getActivity());
             try {
                 activePrintViews.add(printView);
                 printView.setBackgroundColor(Color.WHITE);
@@ -129,18 +130,17 @@ public class HtmlPrintPlugin extends Plugin {
                 printView.getSettings().setDomStorageEnabled(false);
                 printView.getSettings().setAllowFileAccess(true);
                 printView.getSettings().setAllowContentAccess(false);
+                final AtomicBoolean submitted = new AtomicBoolean(false);
                 printView.setWebViewClient(new WebViewClient() {
-                    private boolean submitted = false;
 
                     @Override
                     public void onPageFinished(WebView view, String url) {
-                        if (submitted) return;
-                        submitted = true;
+                        if (!submitted.compareAndSet(false, true)) return;
                         // Give locally bundled Cairo fonts time to load before PDF layout.
                         view.postDelayed(() -> {
                             try {
                             PrintManager manager = (PrintManager)
-                                getContext().getSystemService(Context.PRINT_SERVICE);
+                                getActivity().getSystemService(Context.PRINT_SERVICE);
                             if (manager == null) {
                                 releasePrintView(printView);
                                 call.reject("خدمة الطباعة غير متاحة على هذا الجهاز.");
@@ -155,9 +155,17 @@ public class HtmlPrintPlugin extends Plugin {
                                 .setMediaSize(media)
                                 .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                                 .build();
-                            manager.print(jobName, createManagedAdapter(printView, jobName), attributes);
+                            android.print.PrintJob printJob = manager.print(
+                                jobName, createManagedAdapter(printView, jobName), attributes
+                            );
+                            if (printJob == null) {
+                                releasePrintView(printView);
+                                call.reject("لم يُنشئ Android مهمة طباعة. تحقق من توفر خدمة الطباعة على الجهاز.");
+                                return;
+                            }
                             JSObject result = new JSObject();
                             result.put("started", true);
+                            result.put("jobState", printJob.getState());
                             result.put("paperSize", "A5".equalsIgnoreCase(paperSize) ? "A5" : "A4");
                             call.resolve(result);
                         } catch (Exception error) {
@@ -176,6 +184,13 @@ public class HtmlPrintPlugin extends Plugin {
                         }
                     }
                 });
+                // Reject instead of leaving the app indefinitely on "preparing" when WebView stalls.
+                printView.postDelayed(() -> {
+                    if (submitted.compareAndSet(false, true)) {
+                        releasePrintView(printView);
+                        call.reject("انتهت مهلة تجهيز صفحة الطباعة داخل Android. لم تُفتح نافذة الطباعة.");
+                    }
+                }, 12000);
                 // Capacitor copies www into android_asset/public; this base URL resolves local Cairo fonts.
                 printView.loadDataWithBaseURL(
                     "file:///android_asset/public/",
