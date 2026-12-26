@@ -165,7 +165,6 @@ public class HtmlPrintPlugin extends Plugin {
                             }
                             JSObject result = new JSObject();
                             result.put("started", true);
-                            result.put("jobState", printJob.getState());
                             result.put("paperSize", "A5".equalsIgnoreCase(paperSize) ? "A5" : "A4");
                             call.resolve(result);
                         } catch (Exception error) {
