@@ -128,6 +128,7 @@ assert.ok(html.includes('id="reports-daily-date"') && html.includes('onclick="RE
 assert.ok(dailyReportCode.includes('daily-paper-currency') && dailyReportCode.includes("tableFor('USD')") && dailyReportCode.includes("tableFor('SYP')"), 'Daily report must render separate printable tables for USD and SYP.');
 assert.ok(dailyReportCode.includes('الوارد') && dailyReportCode.includes('الصادر') && dailyReportCode.includes('صافي حركة اليوم'), 'Daily report must distinguish incoming, outgoing and net movement totals.');
 assert.ok(!dailyReportCode.includes('ملخص الصناديق') && !dailyReportCode.includes('إعدادات الأرصدة التأسيسية') && !dailyReportCode.includes('balanceControls'), 'Daily report must stay limited to the two currency cashbox sections.');
+assert.ok(!html.includes(".join('\\\\n')"), 'Print HTML must use real newline separators, not visible literal \\n markers.');
 
 const dailyPrintStart = html.indexOf('async function printDaily()', dailyReportEnd);
 const dailyPrintEnd = html.indexOf('async function print()', dailyPrintStart);
