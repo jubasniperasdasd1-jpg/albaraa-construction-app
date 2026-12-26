@@ -130,6 +130,9 @@ const dailyPrintCode = html.slice(dailyPrintStart, dailyPrintEnd);
 assert.ok(dailyPrintCode.includes('exportPrintAreaToPDF('), 'Daily financial report must print directly without showing a preview inside the section.');
 assert.ok(dailyPrintCode.includes("holder.querySelectorAll('details')"), 'Full daily details should be expanded only in the print copy.');
 
+assert.ok(html.includes('id="reports-menu"') && html.includes('id="reports-full-content"'), 'Reports section must keep the on-screen menu compact and the full report separate for printing.');
+assert.ok(html.includes('onclick="HM.stmt()"') && html.includes('onclick="REPORTS.suppliers()"'), 'Workshop and supplier statements must be accessible from the reports menu.');
+assert.ok(html.includes("source.querySelector('#reports-menu')?.remove()"), 'Comprehensive print must exclude the compact menu and reveal the full report copy.');
 assert.ok(html.includes('title="طباعة التقرير الشامل PDF"'), 'Full reports page must use a compact printer icon.');
 assert.ok(html.includes('title="طباعة التقرير المالي"'), 'Financial report must use a compact printer icon.');
 assert.ok(html.includes('title="طباعة كشف حركة الصندوق"'), 'Cash statement must use a compact printer icon.');
