@@ -5431,12 +5431,13 @@
           const first = arr.find(i => i.id === voiding.id);
           const hit = first ? (voiding.k === 'pay' && first.grp ? arr.filter(i => i.grp === first.grp) : [first]) : [];
           hit.forEach(x => { x.void = true; x.reason = r; x.voidAt = new Date().toISOString(); });
-          if (voiding.k === 'cash' && first && first.kind === 'in' && first.unitId) {
-            const unit = state.units.find(u => u.id === first.unitId);
-            const linkedPayments = unit && unit.sale && Array.isArray(unit.sale.payments)
-              ? unit.sale.payments.filter(p => p.cashTransactionId === first.id)
-              : [];
-            linkedPayments.forEach(payment => { payment.void = true; payment.reason = r; payment.voidAt = new Date().toISOString(); });
+          if (voiding.k === 'cash' && first && first.kind === 'in') {
+            state.units.forEach(unit => {
+              const linkedPayments = unit && unit.sale && Array.isArray(unit.sale.payments)
+                ? unit.sale.payments.filter(payment => payment.cashTransactionId === first.id)
+                : [];
+              linkedPayments.forEach(payment => { payment.void = true; payment.reason = r; payment.voidAt = new Date().toISOString(); });
+            });
           }
           voiding = null; done('تم الإلغاء', 'إلغاء سجل — السبب: ' + r);
         },
