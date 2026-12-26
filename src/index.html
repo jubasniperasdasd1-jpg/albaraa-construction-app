@@ -5542,7 +5542,22 @@
       return {
         render() {
           const root = g('pr-root'); if (!root) return;
-          root.innerHTML = '<div class="space-y-4"><div class="flex items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold">إدارة المشاريع</h2><p class="text-xs text-slate-500 mt-1">إدارة المحاضر والمشاريع المسجلة</p></div><button type="button" onclick="PJ.open()" class="shrink-0 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-sm">＋ مشروع جديد</button></div>' + '<div class="space-y-3">' + projIndex.list.map(pj => {
+          const stageTracker = generalView ? '' : `
+            <section class="glass-panel rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div><h3 class="font-extrabold text-amber-300">متابعة مراحل التنفيذ</h3><p class="text-[11px] text-slate-500 mt-1">نسبة الإنجاز والميزانية والمدة لكل مرحلة في المشروع المفتوح.</p></div>
+                <span id="dash-overall-pct" class="text-xl font-black text-amber-300 tabular-nums">0%</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="dash-overall-bar" class="h-full bg-amber-500 rounded-full" style="width:0%" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div></div>
+              <div id="empty-welcome-banner" class="hidden"></div>
+              <div id="dashboard-stages-list" class="space-y-3"></div>
+              <details class="rounded-xl border border-slate-800 p-3">
+                <summary class="cursor-pointer text-xs font-bold text-slate-300">تفاصيل المشتريات والحركة الأخيرة</summary>
+                <div id="dash-material-breakdown" class="space-y-2 mt-3"></div>
+                <div id="dash-recent-activity" class="space-y-2 mt-3"></div>
+              </details>
+            </section>`;
+          root.innerHTML = '<div class="space-y-4"><div class="flex items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold">إدارة المشاريع</h2><p class="text-xs text-slate-500 mt-1">إدارة المحاضر والمشاريع المسجلة</p></div><button type="button" onclick="PJ.open()" class="shrink-0 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-sm">＋ مشروع جديد</button></div>' + stageTracker + '<div class="space-y-3">' + projIndex.list.map(pj => {
             const id = pj.id, isA = id === projIndex.active;
             const pays = live(G.wpay).filter(y => (y.proj || 'p1') === id), invs = live(G.winv).filter(i => (i.proj || 'p1') === id);
             const curOf = pid => { const w = G.workshops.find(x => x.id === pid); return w ? w.cur : 'USD'; };
@@ -5558,6 +5573,7 @@
             }).join('');
             return `<details class="glass-panel rounded-2xl p-4" ${isA ? 'open' : ''}><summary class="cursor-pointer font-extrabold flex justify-between gap-2"><span>🏗️ ${escapeHTML(pj.name || 'بدون اسم')}${isA ? ' <span class="text-[11px] text-amber-300">(المفتوح)</span>' : ''}</span></summary><div class="space-y-2 mt-3">${line('الصرف على الورشات والموردين (بعملة الاتفاق)', c => f(eqBy(c), c))}${line('المدفوع فعليًا من الصندوق', c => f(actBy(c), c))}${line('استحقاقات مسجلة', c => f(invBy(c), c))}<div class="flex justify-between text-xs"><span class="text-slate-400">مشتريات ومصاريف (النظام القديم)</span><span class="font-black">${formatMoney(oldPurch(id))}</span></div>${parties || '<div class="text-xs text-slate-400">لا حركات على هذا المحضر بعد</div>'}${isA ? '' : `<button onclick="PJ.go('${id}')" class="w-full py-2 rounded-xl bg-sky-600 font-extrabold text-xs mt-1">فتح هذا المحضر</button>`}</div></details>`;
           }).join('') + '</div>';
+          if (!generalView) renderDashboard();
         },
       };
     })();
