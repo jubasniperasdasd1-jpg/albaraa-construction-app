@@ -152,4 +152,34 @@ assert.ok(html.includes('title="طباعة كشف حركة الصندوق"'), 'C
 assert.ok(html.includes('title="طباعة ملخص المشروع PDF"'), 'Project summary must use a compact printer icon.');
 assert.equal((html.match(/function renderAll\(\)/g) || []).length, 1, 'The main app script must not be duplicated.');
 
+
+const buyerPaidStart = html.indexOf('function getUnitPaid(unit) {');
+const buyerPaidEnd = html.indexOf('function getUnitRemaining(unit)', buyerPaidStart);
+assert.ok(buyerPaidStart >= 0 && buyerPaidEnd > buyerPaidStart, 'Buyer payment total helper is missing.');
+const buyerPaidCode = html.slice(buyerPaidStart, buyerPaidEnd);
+assert.ok(buyerPaidCode.includes('!p.void'), 'Voided buyer receipts must not remain in the paid total.');
+
+const buyerCancelStart = html.indexOf('function confirmCancelUnitSale(unitId) {');
+const buyerCancelEnd = html.indexOf('function openAddPaymentModal(unitId)', buyerCancelStart);
+assert.ok(buyerCancelStart >= 0 && buyerCancelEnd > buyerCancelStart, 'Buyer contract cancellation boundaries are missing.');
+const buyerCancelCode = html.slice(buyerCancelStart, buyerCancelEnd);
+assert.ok(buyerCancelCode.includes('getUnitPaid(u) > 0.000001'), 'A buyer contract with received payments must not be deleted before settlement.');
+
+const journalVoidStart = html.indexOf('vok() {');
+const journalVoidEnd = html.indexOf('\\n        },\\n      };', journalVoidStart);
+assert.ok(journalVoidStart >= 0 && journalVoidEnd > journalVoidStart, 'Workshop and cash voucher cancellation handler is missing.');
+const journalVoidCode = html.slice(journalVoidStart, journalVoidEnd);
+assert.ok(journalVoidCode.includes('linkedPayments') && journalVoidCode.includes('payment.void = true'), 'Voiding a buyer cash receipt must also void its linked contract payment.');
+assert.ok(journalVoidCode.includes('cashTransactionId === first.id'), 'Buyer receipt cancellation must match the exact cash transaction ID.');
+
+const supplierPaymentStart = html.indexOf('function handlePaySupplierBalance(e) {');
+const supplierPaymentEnd = html.indexOf('function getSupplierLedgerRows()', supplierPaymentStart);
+assert.ok(supplierPaymentStart >= 0 && supplierPaymentEnd > supplierPaymentStart, 'Supplier payment handler boundaries are missing.');
+const supplierPaymentCode = html.slice(supplierPaymentStart, supplierPaymentEnd);
+assert.ok(supplierPaymentCode.includes('if (!cashTx)'), 'Supplier payment must stop when the cash transaction cannot be created.');
+assert.ok(supplierPaymentCode.indexOf('if (!cashTx)') < supplierPaymentCode.indexOf('p.paid ='), 'Supplier invoice paid total must not change before the cash transaction is confirmed.');
+assert.ok(supplierPaymentCode.includes('payment.cashTransactionId = cashTx.id'), 'Supplier payment must retain its cash transaction reference.');
+
+assert.ok(html.includes('pay.void ?') && html.includes('ملغاة:'), 'Voided buyer payments must remain visibly marked in the contract payment history.');
+
 console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
