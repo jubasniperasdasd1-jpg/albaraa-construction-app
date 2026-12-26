@@ -59,6 +59,12 @@ const buyerEnd = html.indexOf('function printProjectSummary()', buyerStart);
 const buyerCode = html.slice(buyerStart, buyerEnd);
 assert.ok(buyerCode.includes('Array.isArray(u.sale.payments)'), 'Buyer statement must tolerate legacy sales without payments[].');
 
+const partyStatementStart = html.indexOf('function partyStatement(partyId, currency)');
+const partyStatementEnd = html.indexOf('function projectCosts(', partyStatementStart);
+assert.ok(partyStatementStart >= 0 && partyStatementEnd > partyStatementStart, 'Accounting party statement boundaries are missing.');
+const partyStatementCode = html.slice(partyStatementStart, partyStatementEnd);
+assert.ok(partyStatementCode.includes('const orderedEntries=entries()') && partyStatementCode.indexOf('.sort(') < partyStatementCode.indexOf('orderedEntries.forEach('), 'Party balances must be accumulated in chronological order before returning the ledger.');
+
 const salesTotalsStart = html.indexOf('function getSalesCurrencyTotals(');
 const salesTotalsEnd = html.indexOf('function formatSalesCurrencyBreakdown(', salesTotalsStart);
 assert.ok(salesTotalsStart >= 0 && salesTotalsEnd > salesTotalsStart, 'Currency-aware sales totals helper is missing.');
