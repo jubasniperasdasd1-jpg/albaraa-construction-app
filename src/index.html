@@ -827,6 +827,24 @@
         <div id="kpi-capital-note" class="text-[10px] text-slate-400 mt-0.5">شامل رأس المال المضاف</div>
       </div>
     </div>
+    <div id="dashboard-financial-pulse" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3" aria-live="polite">
+      <div class="glass-panel rounded-2xl p-3 border border-emerald-500/20">
+        <div class="text-xs font-extrabold text-slate-300 mb-2">حركة اليوم · صندوق الدولار</div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div><span class="text-slate-500 block">وارد</span><strong id="dash-usd-in" class="text-emerald-300">$0</strong></div>
+          <div><span class="text-slate-500 block">صادر</span><strong id="dash-usd-out" class="text-rose-300">$0</strong></div>
+          <div><span class="text-slate-500 block">الرصيد</span><strong id="dash-usd-balance" class="text-slate-100">$0</strong></div>
+        </div>
+      </div>
+      <div class="glass-panel rounded-2xl p-3 border border-sky-500/20">
+        <div class="text-xs font-extrabold text-slate-300 mb-2">حركة اليوم · صندوق الليرة</div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div><span class="text-slate-500 block">وارد</span><strong id="dash-syp-in" class="text-emerald-300">0 ل.س</strong></div>
+          <div><span class="text-slate-500 block">صادر</span><strong id="dash-syp-out" class="text-rose-300">0 ل.س</strong></div>
+          <div><span class="text-slate-500 block">الرصيد</span><strong id="dash-syp-balance" class="text-slate-100">0 ل.س</strong></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- المحتوى الرئيسي للأقسام -->
@@ -2189,6 +2207,44 @@
       cashEl.textContent = WS.f(journalCashUSD, 'USD') + ' · ' + WS.f(journalCashSYP, 'SYP');
       cashEl.className = 'text-sm sm:text-base font-black mt-1 tabular-nums ' + (journalCashUSD < 0 || journalCashSYP < 0 ? 'text-rose-400' : 'text-emerald-300');
       document.getElementById('kpi-capital-note').textContent = 'صافي الحركات المسجلة في دفتر اليومية؛ الرصيد التأسيسي يظهر في التقرير اليومي.';
+
+      // ملخص حركة اليوم لكل صندوق على حدة، دون تحويل أو جمع العملات.
+      const today = todayISO();
+      const dailyCash = {
+        USD: { in: 0, out: 0, balance: journalCashUSD },
+        SYP: { in: 0, out: 0, balance: journalCashSYP }
+      };
+      (Array.isArray(state.wcash) ? state.wcash : []).forEach(move => {
+        if (!move || move.void || move.date !== today || !dailyCash[move.box]) return;
+        const amount = Math.max(0, Number(move.amount) || 0);
+        if (move.kind === 'in') dailyCash[move.box].in += amount;
+        else if (move.kind === 'office' || move.kind === 'dir') dailyCash[move.box].out += amount;
+        else if (move.kind === 'xfer') {
+          dailyCash[move.box].out += amount;
+          if (dailyCash[move.box === 'USD' ? 'SYP' : 'USD']) {
+            const target = move.to;
+            if (dailyCash[target]) dailyCash[target].in += Math.max(0, Number(move.toAmt) || 0);
+          }
+        }
+      });
+      (Array.isArray(state.wpay) ? state.wpay : []).forEach(move => {
+        if (!move || move.void || move.date !== today || !dailyCash[move.box]) return;
+        dailyCash[move.box].out += Math.max(0, Number(move.paid) || 0);
+      });
+      ['USD', 'SYP'].forEach(currency => {
+        const prefix = currency === 'USD' ? 'usd' : 'syp';
+        const fmt = amount => currency === 'USD' ? WS.f(amount, 'USD') : WS.f(amount, 'SYP');
+        const values = dailyCash[currency];
+        const inEl = document.getElementById('dash-' + prefix + '-in');
+        const outEl = document.getElementById('dash-' + prefix + '-out');
+        const balanceEl = document.getElementById('dash-' + prefix + '-balance');
+        if (inEl) inEl.textContent = fmt(values.in);
+        if (outEl) outEl.textContent = fmt(values.out);
+        if (balanceEl) {
+          balanceEl.textContent = fmt(values.balance);
+          balanceEl.className = 'text-slate-100 ' + (values.balance < 0 ? 'text-rose-400' : 'text-slate-100');
+        }
+      });
 
       document.getElementById('badge-purchases-count').textContent = state.purchases.length;
       document.getElementById('badge-sales-count').textContent = state.units.filter(u => u.sale).length;
