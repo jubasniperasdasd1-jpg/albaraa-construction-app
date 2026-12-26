@@ -192,7 +192,10 @@ assert.ok(pulseCalcStart >= 0 && pulseCalcEnd > pulseCalcStart, 'Daily financial
 const pulseCalc = html.slice(pulseCalcStart, pulseCalcEnd);
 assert.ok(pulseCalc.includes('move.date !== today'), 'Daily dashboard must include only current-day movements.');
 assert.ok(pulseCalc.includes('move.void'), 'Voided movements must be excluded from daily dashboard totals.');
-assert.ok(pulseCalc.includes('WS.box(\'USD\')') && pulseCalc.includes('WS.box(\'SYP\')'), 'Dashboard balances must come from the corresponding currency cashbox.');
+const dashboardKpiStart = html.indexOf("const cashEl = document.getElementById('kpi-cashbox')");
+const dashboardKpiEnd = html.indexOf('// ملخص حركة اليوم لكل صندوق على حدة', dashboardKpiStart);
+const dashboardKpi = html.slice(dashboardKpiStart, dashboardKpiEnd);
+assert.ok(dashboardKpi.includes("WS.box('USD')") && dashboardKpi.includes("WS.box('SYP')"), 'Dashboard balances must come from the corresponding currency cashbox.');
 assert.ok(pulseCalc.includes('dailyCash[move.box].out') && pulseCalc.includes('move.toAmt'), 'Transfers must be reflected as outgoing and incoming in their respective cashboxes.');
 assert.ok(!pulseCalc.includes('formatMoney('), 'The dashboard must not format both currencies through the office default currency.');
 
