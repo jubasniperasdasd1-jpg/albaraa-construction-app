@@ -13,6 +13,9 @@ import android.print.PrintManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -35,6 +38,8 @@ public class HtmlPrintPlugin extends Plugin {
         if (view == null) return;
         getActivity().runOnUiThread(() -> {
             activePrintViews.remove(view);
+            ViewGroup parent = (view.getParent() instanceof ViewGroup) ? (ViewGroup) view.getParent() : null;
+            if (parent != null) parent.removeView(view);
             view.stopLoading();
             view.setWebViewClient(null);
             view.destroy();
@@ -125,6 +130,23 @@ public class HtmlPrintPlugin extends Plugin {
             final WebView printView = new WebView(getActivity());
             try {
                 activePrintViews.add(printView);
+                // Android's WebView print adapter needs a laid-out, attached WebView.
+                // Keep it invisible and non-interactive while it prepares the document.
+                View decor = getActivity().getWindow().getDecorView();
+                if (!(decor instanceof ViewGroup)) {
+                    activePrintViews.remove(printView);
+                    printView.destroy();
+                    call.reject("تعذر تهيئة مساحة الطباعة داخل Android.");
+                    return;
+                }
+                printView.setAlpha(0f);
+                printView.setClickable(false);
+                printView.setFocusable(false);
+                printView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                ((ViewGroup) decor).addView(printView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ));
                 printView.setBackgroundColor(Color.WHITE);
                 printView.getSettings().setJavaScriptEnabled(false);
                 printView.getSettings().setDomStorageEnabled(false);
