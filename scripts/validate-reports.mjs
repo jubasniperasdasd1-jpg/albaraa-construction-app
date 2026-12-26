@@ -182,4 +182,18 @@ assert.ok(supplierPaymentCode.includes('payment.cashTransactionId = cashTx.id'),
 
 assert.ok(html.includes('pay.void ?') && html.includes('ملغاة:'), 'Voided buyer payments must remain visibly marked in the contract payment history.');
 
+const dashboardPulseStart = html.indexOf('id="dashboard-financial-pulse"');
+assert.ok(dashboardPulseStart >= 0, 'The financial dashboard pulse must be present.');
+assert.ok(html.includes('id="dash-usd-in"') && html.includes('id="dash-usd-out"') && html.includes('id="dash-usd-balance"'), 'USD daily dashboard metrics must be displayed separately.');
+assert.ok(html.includes('id="dash-syp-in"') && html.includes('id="dash-syp-out"') && html.includes('id="dash-syp-balance"'), 'SYP daily dashboard metrics must be displayed separately.');
+const pulseCalcStart = html.indexOf('// ملخص حركة اليوم لكل صندوق على حدة');
+const pulseCalcEnd = html.indexOf("document.getElementById('badge-purchases-count')", pulseCalcStart);
+assert.ok(pulseCalcStart >= 0 && pulseCalcEnd > pulseCalcStart, 'Daily financial dashboard calculation is missing.');
+const pulseCalc = html.slice(pulseCalcStart, pulseCalcEnd);
+assert.ok(pulseCalc.includes('move.date !== today'), 'Daily dashboard must include only current-day movements.');
+assert.ok(pulseCalc.includes('move.void'), 'Voided movements must be excluded from daily dashboard totals.');
+assert.ok(pulseCalc.includes('WS.box(\'USD\')') && pulseCalc.includes('WS.box(\'SYP\')'), 'Dashboard balances must come from the corresponding currency cashbox.');
+assert.ok(pulseCalc.includes('dailyCash[move.box].out') && pulseCalc.includes('move.toAmt'), 'Transfers must be reflected as outgoing and incoming in their respective cashboxes.');
+assert.ok(!pulseCalc.includes('formatMoney('), 'The dashboard must not format both currencies through the office default currency.');
+
 console.log('Report validation passed: ' + inlineCount + ' inline JavaScript blocks parsed; native PDF routing, Arabic print bridge, supplier/buyer statements, and non-raster report checks passed.');
