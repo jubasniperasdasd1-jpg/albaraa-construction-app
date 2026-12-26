@@ -124,8 +124,9 @@ const dailyReportStart = html.indexOf('function dailyReportHtml()');
 const dailyReportEnd = html.indexOf('function projects()', dailyReportStart);
 assert.ok(dailyReportStart >= 0 && dailyReportEnd > dailyReportStart, 'Daily financial report boundaries are missing.');
 const dailyReportCode = html.slice(dailyReportStart, dailyReportEnd);
-assert.ok(dailyReportCode.includes('onclick="REPORTS.printDaily()"'), 'Daily financial report must have a small print action beside its date.');
-assert.ok(dailyReportCode.includes('تفاصيل حركات اليوم'), 'Daily movement detail rows must be collapsible in the app section.');
+assert.ok(html.includes('id="reports-daily-date"') && html.includes('onclick="REPORTS.printDaily()"'), 'Daily financial report must have a compact date selector and printer action in the reports menu.');
+assert.ok(dailyReportCode.includes('daily-paper-currency') && dailyReportCode.includes("tableFor('USD')") && dailyReportCode.includes("tableFor('SYP')"), 'Daily report must render separate printable tables for USD and SYP.');
+assert.ok(dailyReportCode.includes('الوارد') && dailyReportCode.includes('الصادر') && dailyReportCode.includes('صافي حركة اليوم'), 'Daily report must distinguish incoming, outgoing and net movement totals.');
 
 const dailyPrintStart = html.indexOf('async function printDaily()', dailyReportEnd);
 const dailyPrintEnd = html.indexOf('async function print()', dailyPrintStart);
