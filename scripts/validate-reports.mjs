@@ -166,7 +166,7 @@ const buyerCancelCode = html.slice(buyerCancelStart, buyerCancelEnd);
 assert.ok(buyerCancelCode.includes('getUnitPaid(u) > 0.000001'), 'A buyer contract with received payments must not be deleted before settlement.');
 
 const journalVoidStart = html.indexOf('vok() {');
-const journalVoidEnd = html.indexOf('\\n        },\\n      };', journalVoidStart);
+const journalVoidEnd = html.indexOf('\n        },\n      };', journalVoidStart);
 assert.ok(journalVoidStart >= 0 && journalVoidEnd > journalVoidStart, 'Workshop and cash voucher cancellation handler is missing.');
 const journalVoidCode = html.slice(journalVoidStart, journalVoidEnd);
 assert.ok(journalVoidCode.includes('linkedPayments') && journalVoidCode.includes('payment.void = true'), 'Voiding a buyer cash receipt must also void its linked contract payment.');
