@@ -32,6 +32,10 @@ assert.ok(reportStart >= 0 && reportEnd > reportStart, 'REPORTS module boundarie
 const reportCode = html.slice(reportStart, reportEnd);
 assert.ok(!/html2canvas|jspdf|toDataURL|toBlob/i.test(reportCode), 'Reports module must not rasterize report content.');
 assert.ok(reportCode.includes('printResult.started !== true'), 'Reports export must verify native print start.');
+assert.ok(html.includes('async function printSupplierAccount(supplier)') && html.includes("await exportPrintAreaToPDF('كشف_حساب_المورد_"), 'Supplier statements must use the shared native PDF print flow.');
+assert.ok(html.includes('async printStmt()') && html.includes("await exportPrintAreaToPDF('كشف_حساب_"), 'Workshop statements must await the shared native PDF print flow.');
+assert.ok(html.includes("showToast('جارٍ تجهيز الحركة اليومية للطباعة...'"), 'Daily report printing must provide immediate user feedback.');
+
 assert.ok(reportCode.includes('محرك PDF الأصلي غير متاح'), 'Android reports must fail closed instead of opening a browser.');
 
 const exportStart = html.indexOf('async function exportPrintAreaToPDF(filename) {');
