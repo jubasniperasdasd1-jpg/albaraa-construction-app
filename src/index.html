@@ -2257,7 +2257,6 @@
        ========================================================================= */
 
     function renderDashboard() {
-      if (!document.getElementById('dashboard-stages-list')) return; /* قسم الملخص والمراحل محذوف */
       const banner = document.getElementById('empty-welcome-banner');
       if (!state.bannerDismissed && state.purchases.length === 0 && !state.units.some(u => u.sale)) {
         banner.classList.remove('hidden');
