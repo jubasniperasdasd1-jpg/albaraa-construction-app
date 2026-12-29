@@ -180,6 +180,20 @@ assert.ok(journalVoidStart >= 0 && journalVoidEnd > journalVoidStart, 'Workshop 
 const journalVoidCode = html.slice(journalVoidStart, journalVoidEnd);
 assert.ok(journalVoidCode.includes('linkedPayments') && journalVoidCode.includes('payment.void = true'), 'Voiding a buyer cash receipt must also void its linked contract payment.');
 assert.ok(journalVoidCode.includes('cashTransactionId === first.id'), 'Buyer receipt cancellation must match the exact cash transaction ID.');
+const journalProjectRead = html.indexOf('function getProjectStateForJournal(projectId)');
+const journalProjectPersist = html.indexOf('function persistProjectStateForJournal(projectId, project)');
+assert.ok(journalProjectRead >= 0 && journalProjectPersist > journalProjectRead, 'Journal must load and persist the project linked to a buyer receipt.');
+const journalProjectCode = html.slice(journalProjectRead, html.indexOf('const WS = ((state, saveState) => {', journalProjectRead));
+assert.ok(journalProjectCode.includes('projKey(id)') && journalProjectCode.includes('notifyCloudChange()'), 'Linked project persistence must support active and non-active projects and cloud change notification.');
+const journalModuleStart = html.indexOf('const WS = ((state, saveState) => {');
+const journalModuleEnd = html.indexOf('/* ===== صفحات الورشات والموردين', journalModuleStart);
+assert.ok(journalModuleStart >= 0 && journalModuleEnd > journalModuleStart, 'Shared cash and journal module boundaries are missing.');
+const journalModuleCode = html.slice(journalModuleStart, journalModuleEnd);
+assert.ok(journalModuleCode.includes('getProjectStateForJournal(projectId)'), 'Buyer receipt must resolve its linked project before finding the unit.');
+assert.ok(journalModuleCode.includes('persistProjectStateForJournal(projectId,projectData)'), 'Buyer receipt must persist the contract payment in its project.');
+assert.ok(journalModuleCode.includes("first.projectId || projIndex.active"), 'Voiding a linked receipt must resolve the original project, not the currently displayed project.');
+assert.ok(!journalModuleCode.includes('state.units.forEach'), 'Shared journal state must not be used as if it contained project units.');
+
 
 const supplierPaymentStart = html.indexOf('function handlePaySupplierBalance(e) {');
 const supplierPaymentEnd = html.indexOf('function getSupplierLedgerRows()', supplierPaymentStart);
