@@ -5412,19 +5412,19 @@
             const unit=projectData&&Array.isArray(projectData.units)?projectData.units.find(x=>x.id===data.unitId&&x.sale):null;
             if(category==='تحصيل من عميل' && !unit) throw new Error('اختر عقد البيع أو الوحدة التي تخص هذا التحصيل.');
             if(unit) {
-              const contractCurrency=unitSaleCurrency(unit);
+              const contractCurrency=unitSaleCurrency(unit,projectData.settings);
               if(data.box!==contractCurrency) throw new Error('عملة القبض يجب أن تطابق عملة عقد البيع ('+(contractCurrency==='USD'?'الدولار الأمريكي':'الليرة السورية')+').');
               const remaining=Math.max(0,(Number(unit.sale.price)||0)-getUnitPaid(unit));
               if(amount>remaining+0.01) throw new Error('مبلغ القبض أكبر من المتبقي على هذا المشتري ('+f(remaining,contractCurrency)+').');
               if(String(data.from).trim()!==String(unit.sale.buyer||'').trim()) throw new Error('اسم الجهة لا يطابق اسم المشتري المحدد.');
             }
             const voucherNo=nextJournalVoucherNo('RC',data.date), cashId=uid();
-            state.wcash.push({id:cashId,voucherNo,date:data.date,kind:'in',box:data.box,amount,note:data.description,from:String(data.from).trim(),category,projectId:unit?projectId:(data.projectId||''),time:nowHM(),source:'journal',voucherType:'receipt',unitId:unit?unit.id:''});
             if(unit) {
               unit.sale.payments=Array.isArray(unit.sale.payments)?unit.sale.payments:[];
               unit.sale.payments.push({id:uid(),date:data.date,amount,note:data.description,cashTransactionId:cashId,voucherNo});
               persistProjectStateForJournal(projectId,projectData);
             }
+            state.wcash.push({id:cashId,voucherNo,date:data.date,kind:'in',box:data.box,amount,note:data.description,from:String(data.from).trim(),category,projectId:unit?projectId:(data.projectId||''),time:nowHM(),source:'journal',voucherType:'receipt',unitId:unit?unit.id:''});
             done(unit?'تم تسجيل سند القبض وربطه بالمشتري وعقد البيع':'تم تسجيل سند القبض وإضافة المبلغ للصندوق', 'سند قبض وارد '+f(amount,data.box)+' — '+String(data.from).trim());
             return true;
           }
