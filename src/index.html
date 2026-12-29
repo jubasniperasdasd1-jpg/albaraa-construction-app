@@ -5215,6 +5215,32 @@
       };
     })();
 
+    // قراءة/حفظ بيانات مشروع محدد عند ربط سند قبض بعقد بيع، حتى لو لم يكن المشروع مفتوحًا.
+    function getProjectStateForJournal(projectId) {
+      const id = projectId || projIndex.active;
+      if (!projIndex.list.some(p => p.id === id)) return null;
+      if (id === projIndex.active) return state;
+      try {
+        const raw = localStorage.getItem(projKey(id));
+        const project = raw ? JSON.parse(raw) : null;
+        return project && Array.isArray(project.units) ? project : null;
+      } catch (e) { return null; }
+    }
+    function persistProjectStateForJournal(projectId, project) {
+      const id = projectId || projIndex.active;
+      if (!project || !projIndex.list.some(p => p.id === id)) throw new Error('تعذّر حفظ بيانات المشروع المرتبط بالسند.');
+      if (id === projIndex.active) {
+        if (state !== project) state = project;
+        saveState();
+        if (localStorage.getItem(projKey(id)) !== JSON.stringify(state)) throw new Error('تعذّر تأكيد حفظ بيانات المشروع المرتبط بالسند.');
+      } else {
+        const snapshot = JSON.stringify(project);
+        localStorage.setItem(projKey(id), snapshot);
+        if (localStorage.getItem(projKey(id)) !== snapshot) throw new Error('تعذّر تأكيد حفظ بيانات المشروع المرتبط بالسند.');
+        notifyCloudChange();
+      }
+    }
+
     /* ===== الصندوق والدفعات (عملتان: دولار / ليرة) — كل دفعة تُسجَّل على ورشة/مورد ومحضر (أو عدة محاضر) ===== */
     const WS = ((state, saveState) => {
       const g = id => document.getElementById(id);
@@ -5383,7 +5409,8 @@
           if (data.type === 'receipt') {
             if (!String(data.from||'').trim()) throw new Error('حدد الجهة التي ورد منها المبلغ.');
             const category=String(data.category||'قبض وارد');
-            const unit=category==='تحصيل من عميل' && data.unitId ? state.units.find(x=>x.id===data.unitId&&x.sale) : null;
+            const projectId=data.projectId||projIndex.active, projectData=category==='تحصيل من عميل'&&data.unitId?getProjectStateForJournal(projectId):null;
+            const unit=projectData&&Array.isArray(projectData.units)?projectData.units.find(x=>x.id===data.unitId&&x.sale):null;
             if(category==='تحصيل من عميل' && !unit) throw new Error('اختر عقد البيع أو الوحدة التي تخص هذا التحصيل.');
             if(unit) {
               const contractCurrency=unitSaleCurrency(unit);
@@ -5393,10 +5420,11 @@
               if(String(data.from).trim()!==String(unit.sale.buyer||'').trim()) throw new Error('اسم الجهة لا يطابق اسم المشتري المحدد.');
             }
             const voucherNo=nextJournalVoucherNo('RC',data.date), cashId=uid();
-            state.wcash.push({id:cashId,voucherNo,date:data.date,kind:'in',box:data.box,amount,note:data.description,from:String(data.from).trim(),category,projectId:data.projectId||'',time:nowHM(),source:'journal',voucherType:'receipt',unitId:unit?unit.id:''});
+            state.wcash.push({id:cashId,voucherNo,date:data.date,kind:'in',box:data.box,amount,note:data.description,from:String(data.from).trim(),category,projectId:unit?projectId:(data.projectId||''),time:nowHM(),source:'journal',voucherType:'receipt',unitId:unit?unit.id:''});
             if(unit) {
               unit.sale.payments=Array.isArray(unit.sale.payments)?unit.sale.payments:[];
               unit.sale.payments.push({id:uid(),date:data.date,amount,note:data.description,cashTransactionId:cashId,voucherNo});
+              persistProjectStateForJournal(projectId,projectData);
             }
             done(unit?'تم تسجيل سند القبض وربطه بالمشتري وعقد البيع':'تم تسجيل سند القبض وإضافة المبلغ للصندوق', 'سند قبض وارد '+f(amount,data.box)+' — '+String(data.from).trim());
             return true;
@@ -5487,13 +5515,19 @@
           const first = arr.find(i => i.id === voiding.id);
           const hit = first ? (voiding.k === 'pay' && first.grp ? arr.filter(i => i.grp === first.grp) : [first]) : [];
           hit.forEach(x => { x.void = true; x.reason = r; x.voidAt = new Date().toISOString(); });
-          if (voiding.k === 'cash' && first && first.kind === 'in') {
-            state.units.forEach(unit => {
-              const linkedPayments = unit && unit.sale && Array.isArray(unit.sale.payments)
-                ? unit.sale.payments.filter(payment => payment.cashTransactionId === first.id)
-                : [];
+          if (voiding.k === 'cash' && first && first.kind === 'in' && first.unitId) {
+            const projectId = first.projectId || projIndex.active;
+            const projectData = getProjectStateForJournal(projectId);
+            const unit = projectData && Array.isArray(projectData.units)
+              ? projectData.units.find(x => x.id === first.unitId && x.sale)
+              : null;
+            const linkedPayments = unit && Array.isArray(unit.sale.payments)
+              ? unit.sale.payments.filter(payment => payment.cashTransactionId === first.id)
+              : [];
+            if (linkedPayments.length) {
               linkedPayments.forEach(payment => { payment.void = true; payment.reason = r; payment.voidAt = new Date().toISOString(); });
-            });
+              persistProjectStateForJournal(projectId, projectData);
+            }
           }
           voiding = null; done('تم الإلغاء', 'إلغاء سجل — السبب: ' + r);
         },
